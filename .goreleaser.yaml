@@ -1,0 +1,40 @@
+version: 2
+
+project_name: dot
+
+before:
+  hooks:
+    - mkdir -p completions
+    - sh -c 'go run ./cmd/dot completion bash > completions/dot.bash'
+    - sh -c 'go run ./cmd/dot completion zsh > completions/_dot'
+    - sh -c 'go run ./cmd/dot completion fish > completions/dot.fish'
+
+builds:
+  - main: ./cmd/dot
+    binary: dot
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - darwin
+    goarch:
+      - arm64
+      - amd64
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{.Version}}
+
+archives:
+  - formats:
+      - tar.gz
+    name_template: "{{ .ProjectName }}-v{{ .Version }}-{{ .Os }}-{{ .Arch }}"
+    files:
+      - completions/*
+      - LICENSE*
+      - README*
+
+checksum:
+  name_template: "checksums.txt"
+
+changelog:
+  use: github

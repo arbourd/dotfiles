@@ -5,6 +5,8 @@ on:
   push:
     branches:
       - main
+    tags:
+      - v*
   workflow_dispatch:
 
 env:
@@ -23,8 +25,17 @@ jobs:
       - run: sudo apt-get install -y zsh jq sqlite3
       - uses: hustcer/setup-nu@1b8faed9a8ff673c8ce0beae243e0b72d0787241 # v3.30
       - run: tests/run
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - run: go mod download
+      - run: go vet ./...
+      - run: test -z "$(gofmt -l cmd internal)"
+      - run: go test -race ./...
 
   integration:
+    # Tag commits were tested on main, and `dot update` can't pull a detached tag.
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: macos-latest
 
     concurrency:
@@ -51,12 +62,19 @@ jobs:
           # PRs check out a detached merge ref; `dot update` needs a branch to pull
           ref: ${{ github.head_ref || github.ref_name }}
 
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - run: go mod download
+
+      - run: go build -o bin/dot ./cmd/dot
+
       - if: ${{ matrix.command == 'install brew' && github.event_name == 'pull_request' }}
         id: brew
         name: Skip brew if its inputs are unchanged
         run: |
           git fetch --depth=1 origin ${{ github.event.pull_request.base.sha }}
-          if git diff --quiet ${{ github.event.pull_request.base.sha }} HEAD -- Brewfile dot .github/workflows/ci.yml; then
+          if git diff --quiet ${{ github.event.pull_request.base.sha }} HEAD -- Brewfile dot .github/workflows/ci.yml cmd internal go.mod go.sum; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
 
@@ -67,23 +85,23 @@ jobs:
         name: Run brew uninstall go
         run: |
           versions=$(brew list | grep -E '^go$|^go@' || true)
-          echo $versions
+          echo "$versions"
 
           for v in $versions
           do
             echo "brew uninstall $v"
-            brew uninstall $v
+            brew uninstall "$v"
           done
 
       - if: ${{ matrix.command == 'install brew' && steps.brew.outputs.skip != 'true' }}
         name: Skip installs
         run: |
-          # Container requires MacOS 26 to install
+          # Container formula requires macOS 26.
           echo "HOMEBREW_BUNDLE_BREW_SKIP=container" >> "$GITHUB_ENV"
 
-          # MAS installs do not work in CI
+          # CI cannot install MAS apps.
           mas_ids=$(cat Brewfile | grep -oE "[0-9]{9,}" | tr '\n' ' ')
-          echo $mas_ids
+          echo "$mas_ids"
           echo "HOMEBREW_BUNDLE_MAS_SKIP=$mas_ids" >> "$GITHUB_ENV"
 
       - if: ${{ matrix.command == 'install fisher' || matrix.command == 'install vim' }}
@@ -99,3 +117,92 @@ jobs:
           export PATH="$HOME/.local/bin:$PATH"
           command -v dot
           dot version
+
+      # The Go dot runs after the zsh one.
+      - if: ${{ matrix.command == 'install fisher' || matrix.command == 'install vim' }}
+        name: Run Go dot link
+        run: DOT_DIR=$PWD bin/dot link
+
+      - if: ${{ matrix.command == 'help' }}
+        name: Run Go dot --help
+        run: bin/dot --help
+
+      - if: ${{ matrix.command == 'init' }}
+        name: Run Go dot init into a fresh clone
+        run: |
+          unset DOT_DIR
+          export XDG_DATA_HOME="$RUNNER_TEMP/xdg"
+          bin/dot init
+          test "$(git -C "$XDG_DATA_HOME/dotfiles" config core.sparseCheckout)" = true
+          DOT_DIR="$XDG_DATA_HOME/dotfiles" bin/dot version
+
+      - if: ${{ matrix.command != 'help' && matrix.command != 'init' && !(matrix.command == 'install brew' && steps.brew.outputs.skip == 'true') }}
+        name: Run Go dot
+        run: DOT_DIR=$PWD bin/dot ${{ matrix.command }}
+
+  lint:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+
+  vulncheck:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: golang/govulncheck-action@032d45514ae346b1db93c04b0c90b841c370344f # v1.1.0
+        with:
+          # The action defaults this to "stable", which overrides go-version-file.
+          go-version-input: ""
+          go-version-file: go.mod
+
+  snapshot:
+    if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - run: go mod download
+
+      - name: Build GoReleaser snapshot
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          # renovate: datasource=github-releases depName=goreleaser/goreleaser
+          version: v2.20.3
+          args: release --clean --snapshot
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, lint, vulncheck]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go mod download
+
+      - name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          # renovate: datasource=github-releases depName=goreleaser/goreleaser
+          version: v2.20.3
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
