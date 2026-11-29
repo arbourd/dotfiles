@@ -68,7 +68,6 @@ brew 'shellcheck'
 brew 'sccache'
 brew 'sops'
 brew 'swiftlint'
-brew 'talhelper'
 brew 'talosctl'
 brew 'hashicorp/tap/terraform'
 brew 'tfsec'
@@ -113,6 +112,7 @@ cask 'signal'
 cask 'stablyai/orca/orca', trusted: true
 cask 'tailscale-app'
 cask 'terraform-linters/tap/tflint', trusted: true
+cask 'postfinance/tap/topf'
 cask 'utm'
 cask 'artginzburg/tap/wheelclick', trusted: true
 cask 'zed'
