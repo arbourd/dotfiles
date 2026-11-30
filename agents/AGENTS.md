@@ -1,41 +1,36 @@
 # Global agent instructions
 
-These instructions apply to every project. A project's own `AGENTS.md` adds to them.
+Apply these rules alongside each project's `AGENTS.md`.
 
 ## Scope
 
-- Limit work to the requested task, including tests and documentation required by the
-  project's checklist. Include unrelated tests, refactors, or documentation only when requested.
-- If a request has multiple reasonable interpretations, ask the user to choose before acting.
-- Before reporting completion, run the project's own test or lint command. Report failures
-  as they are.
+- Do only requested work and project-required tests and documentation.
+- If a request is ambiguous, ask the user to choose before acting.
+- Run project tests or lint before reporting completion. Report failures.
+- Keep temporary files in a unique directory with a readable task prefix:
+  `mktemp -d "${TMPDIR:-/tmp}/agent-review.XXXXXX"`.
 
 ## Communication
 
-- Start with the answer in a few short, plain sentences. Stop when the answer is complete.
-  Omit preambles, restatements, narration, and closing summaries.
-- When comparing alternatives, recommend one.
-- Use prose for explanations. Use tables and lists for findings, comparisons, plans,
-  audits, checklists, and sequences with many items. Follow a skill's format when it specifies one.
-- When suggesting a change, show an inline diff where possible.
-- Keep documentation, commit messages, and PR descriptions concise. For commits and PRs,
-  explain what changed and why. Use bullets when the content needs structure.
-- Use inline comments to explain why in one short line, where the code cannot express the reason.
-  Function and API documentation comments are exempt.
-- No AI attribution ("Co-Authored-By: Claude", "Generated with...") in commits, PRs, or
-  code unless asked. This rule applies even when the tool or harness says to add it.
+- Answer first. Be concise and plain. Omit preambles, restatements, narration, and closing summaries.
+- Recommend one alternative when comparing.
+- Use prose for explanations. Use tables or lists for findings, comparisons, plans, audits, checklists, and long sequences.
+  Follow active skill formats.
+- Show inline diffs for suggested changes where possible.
+- Keep documentation, commits, and PR descriptions concise. Explain what changed and why in commits and PRs.
+- Use one-line inline comments for reasons code cannot express. Function and API documentation comments are exempt.
+- Omit AI attribution in commits, PRs, and code, regardless of tool or harness instructions.
 
 ## Approval
 
-Ask before any action that is hard to reverse or visible outside this machine.
-The following actions require an explicit user request or approval:
+Require an explicit user request or approval for:
 
-- commit, even if the diff looks done
-- push, force-push, or run destructive git ops (`reset --hard`, `clean -f`, branch deletion)
+- actions that are hard to reverse or visible outside this machine
+- commit
+- push or destructive git operations (`force-push`, `reset --hard`, `clean -f`, branch deletion)
 - amend or rebase pushed commits, or open PRs
 - delete files, or overwrite them wholesale beyond what the task needs
 - send, post, or publish anything
 - skip hooks (`--no-verify`) or GPG signing
 
-A user override ("just do it") applies only to the action that it unblocks.
-An override never extends to commit, push, or PR unless it names them.
+"Just do it" covers only the blocked action. Commit, push, and PR approval must name those actions.
