@@ -22,7 +22,7 @@ status_line_use_colors = true
 [marketplaces.agent-skills]
 source_type = "git"
 source = "https://github.com/addyosmani/agent-skills.git"
-ref = "0.6.17"
+ref = "0.6.18"
 
 [marketplaces.i-have-adhd]
 source_type = "git"

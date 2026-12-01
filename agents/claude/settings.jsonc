@@ -24,7 +24,7 @@
       "source": {
         "source": "github",
         "repo": "addyosmani/agent-skills",
-        "ref": "0.6.17"
+        "ref": "0.6.18"
       },
       "autoUpdate": true
     },
