@@ -19,7 +19,7 @@ function loadDefaults() {
 
 function loadLive() {
   const query = "SELECT payload FROM profile_state_documents WHERE domain='settings'";
-  const payload = run('sqlite3', ['-readonly', DB_PATH, query]).trim();
+  const payload = run('sqlite3', [require('url').pathToFileURL(DB_PATH).href + '?immutable=1', query]).trim();
   if (!payload) {
     console.error(`no settings row in ${DB_PATH}`);
     process.exit(1);
