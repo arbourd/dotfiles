@@ -51,7 +51,7 @@ type step struct {
 func mk(path string, mode os.FileMode) step { return step{ensure: &ensure{path, mode}} }
 func ln(src, link string) step              { return step{entry: &entry{src, link}} }
 
-// The split preserves zsh's position of the fish functions glob.
+// The split places the fish functions glob between the two step tables.
 var dotfileStepsA = []step{
 	mk(".config/fish/private.fish", 0o600),
 	ln("sh/.shrc", ".bash_profile"),
@@ -63,12 +63,6 @@ var dotfileStepsA = []step{
 }
 
 var dotfileStepsB = []step{
-	mk(".config/fish/completions/", 0),
-	ln("sh/completions/dot.fish", ".config/fish/completions/dot.fish"),
-	mk(".local/share/bash-completion/completions/", 0),
-	ln("sh/completions/dot.bash", ".local/share/bash-completion/completions/dot"),
-	mk(".zsh/completions/", 0),
-	ln("sh/completions/_dot", ".zsh/completions/_dot"),
 	mk(".config/ghostty/", 0),
 	ln("ghostty/config", ".config/ghostty/config"),
 	mk(".config/git/private", 0o600),

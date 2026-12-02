@@ -24,8 +24,6 @@ Add or change symlinks in the link tables in `internal/link`. For a new home dir
 
 Add new packages to `Brewfile`. Run its bundle with `HOMEBREW_BUNDLE_NO_LOCK=1` to prevent a lockfile.
 
-The zsh `dot`, hand-written `sh/completions/*`, `tests/dot_test.nu`, and old zsh CI jobs are legacy files pending removal by the owner.
-
 ## AI agents
 
 Keep one symlink per persona and skill in `internal/link`, so personal entries coexist with repository entries. The Antigravity `~/.gemini` paths come from Gemini CLI and remain unverified.

@@ -183,6 +183,29 @@ func TestClaudeSettings(t *testing.T) {
 	}
 }
 
+func TestClaudeSettingsSharedMergeFixture(t *testing.T) {
+	t.Parallel()
+	fixture := filepath.Join("testdata", "claude-merge")
+	settings, err := os.ReadFile(filepath.Join(fixture, "settings.jsonc"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	live, err := os.ReadFile(filepath.Join(fixture, "live.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, e := claudeFixture(t, map[string]string{"settings.jsonc": string(settings), "config.jsonc": "{}"})
+	setPath := filepath.Join(e.Home, ".claude", "settings.json")
+	writeFile(t, setPath, string(live))
+	if err := claudeSettings(u); err != nil {
+		t.Fatal(err)
+	}
+	got, want := readJSON(t, setPath), readJSON(t, filepath.Join(fixture, "merged.json"))
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("merged settings = %v, want %v", got, want)
+	}
+}
+
 // A symlinked settings file is replaced instead of written through.
 func TestClaudeSettingsReplacesSymlink(t *testing.T) {
 	t.Parallel()

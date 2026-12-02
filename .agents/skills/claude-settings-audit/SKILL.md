@@ -24,7 +24,7 @@ Audit two repo files against the live files `dot merge claude` merges them into 
 
 - **Live files:** Claude Code writes to them too (`/config`, `/model`, `/plugin`), and other tools install `hooks` in `settings.json`. `~/.claude.json` is mostly app state (history, counters, per-project data), which `compare.js` hides from Live drift.
 - **Merge:** `sqlite3`'s `json()` parses both files as JSONC and `json_patch` (RFC 7396) merges them, repo winning. Objects merge key by key. Arrays and scalars replace wholesale. A `null` in the repo deletes the live key, but removing a key from the repo leaves it live.
-- **Why `hooks` never goes in `settings.jsonc`:** the merge would replace the live array and wipe hooks installed by other tools. A test in `tests/dot_test.nu` enforces this.
+- **Why `hooks` never goes in `settings.jsonc`:** the merge would replace the live array and wipe hooks installed by other tools. A test in `tests/repo_config_test.nu` enforces this.
 
 ## Known limits
 

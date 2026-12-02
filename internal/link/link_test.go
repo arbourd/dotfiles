@@ -72,9 +72,6 @@ func TestLinkCreatesDotfileSymlinks(t *testing.T) {
 		{".zshrc", "sh/.shrc"},
 		{".config/fish/config.fish", "sh/config.fish"},
 		{".config/fish/fish_plugins", "sh/fish_plugins"},
-		{".config/fish/completions/dot.fish", "sh/completions/dot.fish"},
-		{".local/share/bash-completion/completions/dot", "sh/completions/dot.bash"},
-		{".zsh/completions/_dot", "sh/completions/_dot"},
 		{".config/ghostty/config", "ghostty/config"},
 		{".config/git/config", "git/config"},
 		{".config/git/gitignore", "git/gitignore"},
@@ -448,4 +445,37 @@ func TestLinkHandlesPathsWithSpaces(t *testing.T) {
 	runLink(t, u)
 
 	assertLink(t, filepath.Join(e.Home, ".bash_profile"), filepath.Join(repo, "sh/.shrc"))
+}
+
+func TestLinkRemovesStaleCompletionLinks(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(t.TempDir(), "repo")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	u, e := setup(t, dir)
+	for _, name := range []string{".config/fish/completions/dot.fish", ".local/share/bash-completion/completions/dot", ".zsh/completions/_dot"} {
+		link := filepath.Join(e.Home, name)
+		if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(filepath.Join(dir, "missing", filepath.Base(link)), link); err != nil {
+			t.Fatal(err)
+		}
+		touch(t, filepath.Join(filepath.Dir(link), "keep"), "keep")
+		if err := os.Symlink(filepath.Join(e.Home, "elsewhere"), filepath.Join(filepath.Dir(link), "unrelated")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runLink(t, u)
+	for _, name := range []string{".config/fish/completions/dot.fish", ".local/share/bash-completion/completions/dot", ".zsh/completions/_dot"} {
+		link := filepath.Join(e.Home, name)
+		if _, err := os.Lstat(link); !os.IsNotExist(err) {
+			t.Errorf("stale link %s still exists: %v", link, err)
+		}
+		if b, err := os.ReadFile(filepath.Join(filepath.Dir(link), "keep")); err != nil || string(b) != "keep" {
+			t.Errorf("real file in %s: %q, %v", filepath.Dir(link), b, err)
+		}
+		assertLink(t, filepath.Join(filepath.Dir(link), "unrelated"), filepath.Join(e.Home, "elsewhere"))
+	}
 }

@@ -22,13 +22,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-      - run: sudo apt-get install -y zsh jq sqlite3
+      - run: sudo apt-get install -y jq sqlite3
       - uses: hustcer/setup-nu@1b8faed9a8ff673c8ce0beae243e0b72d0787241 # v3.30
-      - run: tests/run
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - run: go mod download
+      - run: tests/run
       - run: go vet ./...
       - run: test -z "$(gofmt -l cmd internal)"
       - run: go test -race ./...
@@ -74,7 +74,7 @@ jobs:
         name: Skip brew if its inputs are unchanged
         run: |
           git fetch --depth=1 origin ${{ github.event.pull_request.base.sha }}
-          if git diff --quiet ${{ github.event.pull_request.base.sha }} HEAD -- Brewfile dot .github/workflows/ci.yml cmd internal go.mod go.sum; then
+          if git diff --quiet ${{ github.event.pull_request.base.sha }} HEAD -- Brewfile .github/workflows/ci.yml cmd internal go.mod go.sum; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
 
@@ -104,21 +104,6 @@ jobs:
           echo "$mas_ids"
           echo "HOMEBREW_BUNDLE_MAS_SKIP=$mas_ids" >> "$GITHUB_ENV"
 
-      - if: ${{ matrix.command == 'install fisher' || matrix.command == 'install vim' }}
-        name: Run dot link
-        run: ./dot link
-
-      - if: ${{ !(matrix.command == 'install brew' && steps.brew.outputs.skip == 'true') }}
-        run: ./dot ${{ matrix.command }}
-
-      - if: ${{ matrix.command == 'init' }}
-        name: Run dot from PATH
-        run: |
-          export PATH="$HOME/.local/bin:$PATH"
-          command -v dot
-          dot version
-
-      # The Go dot runs after the zsh one.
       - if: ${{ matrix.command == 'install fisher' || matrix.command == 'install vim' }}
         name: Run Go dot link
         run: DOT_DIR=$PWD bin/dot link
