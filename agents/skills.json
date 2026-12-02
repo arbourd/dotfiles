@@ -13,12 +13,12 @@
       "version": "v1.0.0"
     },
     "orca-cli": {
-      "source": "github.com/stablyai/orca/skills/orca-cli/SKILL.md@761f5274edab678710c2a97e797de6f827b9e301",
-      "version": "v1.4.286"
+      "source": "github.com/stablyai/orca/skills/orca-cli/SKILL.md@2b532cbb78828706c43415fb5052adddca152c19",
+      "version": "v1.4.287"
     },
     "orchestration": {
-      "source": "github.com/stablyai/orca/skills/orchestration/SKILL.md@761f5274edab678710c2a97e797de6f827b9e301",
-      "version": "v1.4.286"
+      "source": "github.com/stablyai/orca/skills/orchestration/SKILL.md@2b532cbb78828706c43415fb5052adddca152c19",
+      "version": "v1.4.287"
     },
     "trash": {
       "source": "github.com/arbourd/trash/skills/trash/SKILL.md@cf2a0be5674052f1048dacad6ce031a9f796e0a7",
