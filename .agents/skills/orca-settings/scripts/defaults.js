@@ -42,9 +42,15 @@ function rejectStub(key, value) {
 }
 
 function extractAsar(dir) {
-  execFileSync('bunx', ['--bun', '@electron/asar', 'extract', ASAR_PATH, dir], {
-    stdio: ['ignore', 'ignore', 'inherit'],
-  });
+  try {
+    execFileSync('bunx', ['--bun', '@electron/asar', 'extract', ASAR_PATH, dir], {
+      stdio: ['ignore', 'ignore', 'ignore'],
+    });
+  } catch (error) {
+    // Orca lists files as unpacked that it doesn't ship, so asar extracts the rest and exits 1.
+    // Only constants.js and what it requires matter; a missing one fails at require below.
+    if (!fs.existsSync(path.resolve(dir, 'out/shared/orca-profiles/constants.js'))) throw error;
+  }
 }
 
 function printDefaults(dir) {

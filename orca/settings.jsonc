@@ -47,6 +47,8 @@
   "aiVaultSearch": {
     "enabled": true
   },
+  // Default: false.
+  "antigravityUsageEnabled": true,
   // Default: true.
   "artifactSharingEnabled": false,
   // Default: unset.
@@ -55,6 +57,12 @@
   "combinedDiffFileTreeVisibleByDefault": true,
   // Default: null.
   "defaultTuiAgent": "blank",
+  // Default: unset.
+  "deleteAgentTranscriptsWithWorkspace": true,
+  // Default: unset.
+  "deleteChatHistoryWithWorkspace": true,
+  // Default: unset.
+  "deleteOrcaChatsWithWorkspace": true,
   // Default: [].
   "disabledTuiAgents": ["claude-agent-teams"],
   // Default: unset.
@@ -62,12 +70,11 @@
   // Default: unset.
   "experimentalNativeChat": false,
   // Default: false.
-  "experimentalNewWorktreeCardStyle": true,
-  // Default: false.
   "experimentalTerminalAttention": true,
-  // Default: true, "floating-button".
-  "floatingTerminalEnabled": false,
+  // Default: "floating-button".
   "floatingTerminalTriggerLocation": "status-bar",
+  // Default: false.
+  "keepComputerAwakeWhileAgentsRun": true,
   // Default: true.
   "mobileEmulatorEnabled": false,
   // Default: "automatic".
@@ -96,8 +103,6 @@
   "orchestrationChatErrorEscalationEnabled": true,
   // Default: true.
   "primarySelectionMiddleClickPaste": false,
-  // Default: true.
-  "showMobileButton": false,
   // Default: true.
   "showMenuBarIcon": false,
   // Default: "list".
@@ -143,14 +148,6 @@
   "updateDelayDays": 3,
   // Default: ["github","gitlab","linear","jira"].
   "visibleTaskProviders": ["github"],
-  "voice": {
-    // Default: false.
-    "enabled": true,
-    // Default: unset.
-    "language": "en",
-    // Default: "".
-    "sttModel": "parakeet-tdt-0.6b-v2-int8"
-  },
   "workspaceCleanupPolicy": {
     "merged": {
       // Default: false.
