@@ -14,7 +14,7 @@ import (
 // CleanDirs are home-relative directories scanned for stale dotfile links; "" is HOME.
 var CleanDirs = []string{
 	"", ".config/fish", ".config/fish/completions", ".config/fish/functions",
-	".config/ghostty", ".config/git", ".config/zed", ".gnupg", ".local/bin",
+	".config/ghostty", ".config/git", ".config/nvim", ".config/zed", ".gnupg", ".local/bin",
 	".local/share/bash-completion/completions", ".orca", ".ssh", ".vim", ".zsh/completions",
 }
 
@@ -70,6 +70,8 @@ var dotfileStepsB = []step{
 	ln("git/gitignore", ".config/git/gitignore"),
 	mk(".gnupg/", 0o700),
 	ln("gpg/gpg-agent.conf", ".gnupg/gpg-agent.conf"),
+	mk(".config/nvim/", 0),
+	ln("vim/vimrc", ".config/nvim/init.vim"),
 	mk(".orca/", 0),
 	ln("orca/keybindings.json", ".orca/keybindings.json"),
 	mk(".ssh/", 0o700), // what ssh-keygen creates

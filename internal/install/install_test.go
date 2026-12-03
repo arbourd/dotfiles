@@ -337,3 +337,24 @@ func TestVimOutput(t *testing.T) {
 		})
 	}
 }
+
+func TestVimAlsoUpdatesNvim(t *testing.T) {
+	serve(t, &VimPlugURL, "\" plug")
+	u, e := newUI(t, false)
+	write(t, filepath.Join(e.Home, ".config", "nvim", "init.vim"), "")
+	write(t, filepath.Join(e.Home, ".vim", "vimrc"), "")
+	e.Fake.Succeed("vim")
+	e.Fake.Succeed("nvim")
+
+	if err := Vim(context.Background(), u); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"vim +PlugUpdate +PlugClean! +qall", "nvim --headless +if exists(':PlugUpdate') != 2 | cquit | endif +PlugUpdate +PlugClean! +qall"}
+	if lines := e.Fake.Lines(); !slices.Equal(lines, want) {
+		t.Fatalf("lines = %q", lines)
+	}
+	plug, err := os.ReadFile(filepath.Join(e.Home, ".local", "share", "nvim", "site", "autoload", "plug.vim"))
+	if err != nil || string(plug) != "\" plug" {
+		t.Fatalf("plug.vim = %q, %v", plug, err)
+	}
+}
