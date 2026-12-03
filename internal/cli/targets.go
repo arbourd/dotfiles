@@ -34,7 +34,7 @@ func DefaultTargets() Targets {
 			{"brew", "installs homebrew packages", install.Brew},
 			{"defaults", "installs macos defaults", install.Defaults},
 			{"fisher", "installs fisher packages", install.Fisher},
-			{"vim", "installs vim packages", install.Vim},
+			{"vim", "installs vim and neovim packages (neovim when installed)", install.Vim},
 		},
 		Merge: []Target{
 			{"claude", "merges agents/claude/settings.jsonc into ~/.claude/settings.json and config.jsonc into ~/.claude.json, then updates marketplaces", merge.Claude},

@@ -77,6 +77,7 @@ func TestLinkCreatesDotfileSymlinks(t *testing.T) {
 		{".config/git/gitignore", "git/gitignore"},
 		{".gnupg/gpg-agent.conf", "gpg/gpg-agent.conf"},
 		{".ssh/config", "ssh/config"},
+		{".config/nvim/init.vim", "vim/vimrc"},
 		{".vim/vimrc", "vim/vimrc"},
 		{".orca/keybindings.json", "orca/keybindings.json"},
 		{".config/zed/settings.json", "zed/settings.json"},
