@@ -148,6 +148,8 @@
   "updateDelayDays": 3,
   // Default: ["github","gitlab","linear","jira"].
   "visibleTaskProviders": ["github"],
+  // Default: unset. Voice stays off; null clears the leftover keys.
+  "voice": null,
   "workspaceCleanupPolicy": {
     "merged": {
       // Default: false.

@@ -84,7 +84,7 @@ for (const [keyPath, value] of ourLeaves(ours)) {
   if (isSet && defaultValue === undefined && keyPath.length === 1) {
     flags.push('not in defaults: unset-by-default key, or removed/renamed?');
   }
-  if (isSet && !isApplied(value, liveValue)) flags.push('db differs: unapplied');
+  if (isSet && !isApplied(value, liveValue)) flags.push(`db differs: live=${preview(liveValue)}`);
   if (!isSet && !isEmpty(liveValue)) {
     flags.push('null still has a value in the db: unapplied, or Orca repopulated it');
   }

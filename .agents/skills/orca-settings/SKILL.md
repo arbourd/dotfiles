@@ -1,36 +1,55 @@
 ---
 name: orca-settings
-description: Use after upgrading Orca, or when asked to check, refresh, or audit orca/settings.jsonc, Orca defaults, or settings drift in the dotfiles repo.
+description: Check Orca settings for live drift, stale defaults, and unapplied changes.
+disable-model-invocation: true
 ---
 
 # orca-settings
 
-`orca/settings.jsonc` is merged into Orca's SQLite profile db by `_merge_orca_settings` in `dot` (run by `dot merge`). It holds only non-default values. Orca ships no defaults file; they live in its bundled JS, so `scripts/compare.js` extracts them and diffs against `settings.jsonc` and the live db.
+Compare `orca/settings.jsonc` with the live profile database and the installed Orca defaults.
 
-## How the pieces fit
+## Rules
 
-- **Db:** `~/Library/Application Support/orca/profiles/local-default/profile-state.db`. Table `profile_state_documents`, row `domain='settings'`. `payload` is a JSON blob; `content_hash` is its SHA-256, which the merge recomputes.
-- **Merge:** `json_patch(payload, json(CAST(readfile(settings.jsonc) AS TEXT)))` (RFC 7396). The CAST matters: `readfile()` returns a BLOB, which SQLite 3.45+ first tries to read as JSONB. Objects merge key by key, `null` deletes a key, arrays replace wholesale. The merge is skipped while Orca is running, because Orca overwrites settings on quit, and when run from Orca's own terminal.
-- **Defaults:** `getDefaultSettings()` in `out/shared/orca-profiles/constants.js` inside `/Applications/Orca.app/Contents/Resources/app.asar`. `scripts/defaults.js` extracts the asar to a temp dir, loads it, and stubs the npm modules the asar doesn't ship. It throws if a default depends on a stub, so a failure means the defaults need real modules and the script needs updating.
+- The repo file holds only non-default values. Comment each key `// Default: <value>.`, or `// Default: unset.`
+- Add live or new default settings only when the user wants them. Resolve differences between repo and live values with the user before applying.
+- The user runs `dot merge orca` from a terminal outside Orca after quitting Orca. The merge skips while Orca runs because Orca overwrites settings on quit, and skips inside Orca's terminal.
 
-## Steps
+## Procedure
 
-1. Run the comparison. It is read-only and safe while Orca runs. It prints three lists:
+1. Run the comparison. It is read-only and safe while Orca runs. It prints Our keys, Live drift, and new default keys absent from the database.
 
    ```bash
    bun .agents/skills/orca-settings/scripts/compare.js
    ```
 
-2. **Our keys:** every key in `settings.jsonc` with Orca's current default beside it. Check each `// Default: ...` comment in the file against that default and fix any mismatch; the script can't read comments. Act on the flags:
+2. **Defaults.** Check each `// Default: ...` comment against the default shown under Our keys and fix mismatches; the script can't read comments. Act on the flags:
    - `equals default`: drop the key.
-   - `not in defaults`: for a key that is unset by default (e.g. `terminalColorOverrides`) this is expected. For any other key, Orca removed or renamed it; set it to `null` so the merge deletes it from the db.
+   - `not in defaults`: determine whether the key is unset by default (e.g. `terminalColorOverrides`) or was removed or renamed. For a removed or renamed key, set it to `null` so the merge deletes it from the db.
    - `null still has a value`: either not applied yet, or Orca repopulated the key. Rerun after the user applies (step 5); if it persists, drop the key, but first ask the user whether the repopulated entries are intentional.
-   - `db differs`: not applied yet; the user applies it in step 5.
+   - `db differs`: the edit may be unapplied, or the user may have changed it in Orca's UI. Show each key, repository value, and live value and ask which is intended. If the live value wins, update `settings.jsonc`, or drop the key if it equals the default; otherwise the user applies it in step 5. Resolve changes to `settings.jsonc` made during the session with the user too.
 
-3. **Live drift:** settings changed in Orca's UI that `settings.jsonc` doesn't have. Show the list to the user as a table (key, live, default) and add only the ones they want. The script already hides Orca-managed state (telemetry, plugin consents, seeds, migration flags, dismissed prompts, empty values); extend `INTERNAL_KEY` in `scripts/compare.js` if more noise shows up.
+3. **Drift.** Show settings absent from `settings.jsonc` as a table of key, live value, and default. Add only the ones the user wants.
    Dotted keys (`voice.enabled`) nest as objects. If a live key sits under one of our `null` keys (`agentDefaultArgs.antigravity`), replace the `null` with the value.
-   Comment each new key `// Default: <value>.` and `// Default: unset.` when the default is `undefined`.
 
-4. **New default keys absent from the db:** show them to the user as a table (key, default), adding only the ones they want.
+4. **New defaults.** Show default keys absent from the database as a table of key and default, adding only the ones the user wants.
 
-5. Applying is the user's job: `dot merge` skips the merge inside Orca's terminal and while Orca runs, so you can't do it. If you edited `settings.jsonc`, tell the user to quit Orca and run `dot merge orca` from another terminal, then rerun step 1 to confirm no `db differs` flags remain.
+5. **Applied.** If there are `db differs` or `null still has a value` flags, or you edited `settings.jsonc`, run `tests/run`, then ask the user to apply the merge and rerun step 1. Resolve remaining flags with the user. The audit is done when every drift and new default line has been decided and the repo values are applied.
+
+## Merge model
+
+- **Live database:** Orca writes to it too. `compare.js` hides Orca-managed state from Live drift through `INTERNAL_KEY`; extend it if more such noise appears.
+- **Merge:** JSON merge patch, repo winning. Objects merge key by key. Arrays and scalars replace wholesale. A `null` in the repo deletes the live key; removing a key from the repo leaves it live.
+
+## Known limits
+
+The comparison truncates values to 70 characters. Inspect the full values before asking the user to resolve a difference. Orca's defaults come from its bundled JS; if `scripts/defaults.js` fails because a default depends on a stub, update the script to supply the real module.
+
+## Report
+
+Skip empty sections.
+
+```text
+Drift:        <n> live keys not in the repo (table above); recommend adding <list>
+Defaults:     <fixed comments, dropped keys, removed or renamed keys, new defaults>
+Unapplied:    <n> differences; run `dot merge orca`, then rerun the comparison
+```
