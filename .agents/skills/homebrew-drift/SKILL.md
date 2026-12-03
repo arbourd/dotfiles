@@ -6,18 +6,15 @@ disable-model-invocation: true
 
 # homebrew-drift
 
-Compare `Brewfile` in the repo root with the live Homebrew install. Two questions:
+Compare the root `Brewfile` with installed formulae and casks.
 
-1. **Not in Brewfile:** is something installed (formulae you installed on request, and casks) that the Brewfile lacks?
-2. **Not installed:** is something in the Brewfile that isn't installed?
+## Rules
 
-## Ground rules
-
-- Report only. Never edit the Brewfile, install, uninstall, or run `brew bundle` (including `cleanup`); the user does that.
+- Get approval before editing the Brewfile. The user runs commands that change installed packages.
 - Scope is `brew` and `cask` lines. Taps, `mas`, `vscode` and outdated packages are out of scope.
 - The repo is shared across machines: leave machine-specific installs (work tools, one-offs) out of the Brewfile.
 
-## Steps
+## Procedure
 
 1. Run the comparison. It is read-only and prints the Brewfile it read, then two sections of `formula <name>` / `cask <name>` lines. Dependencies don't count as drift: a formula only shows under Not in Brewfile if it is a leaf you installed on request. Brewfile aliases (`kubectl` for `kubernetes-cli`) are resolved.
 
@@ -37,7 +34,9 @@ Names match on the last path segment, so `arbourd/tap/go` and a core `go` count 
 
 ## Report
 
-```
+Skip empty sections.
+
+```text
 Not in Brewfile: <n>; recommend adding <list>, leaving <list>
 Not installed:   <n>; recommend installing <list>, removing from Brewfile <list>
 ```
