@@ -42,8 +42,8 @@ func newFixture(t *testing.T) fixture {
 	files := []string{
 		"Brewfile", ".macOS", "sh/.shrc", "git/config", "agents/AGENTS.md", "agents/claude/settings.jsonc",
 		"cmd/dot/main.go", "internal/repo/repo.go", "go.mod", "go.sum", ".goreleaser.yaml",
-		"dot", "install.sh", "README.md", "LICENSE", "AGENTS.md", "SPEC.md", ".gitignore",
-		"tests/dot_test.nu", ".github/workflows/ci.yml", ".agents/skills/x/SKILL.md", ".claude/skills",
+		"install.sh", "README.md", "LICENSE", "AGENTS.md", "SPEC.md", ".gitignore",
+		"tests/repo_config_test.nu", ".github/workflows/ci.yml", ".agents/skills/x/SKILL.md", ".claude/skills",
 		"agents/skills.json", "agents/vendor-skills", "newdir/file",
 	}
 	for _, f := range files {

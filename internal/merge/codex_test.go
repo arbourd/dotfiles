@@ -166,3 +166,22 @@ func readConfig(t *testing.T, path string) map[string]any {
 	}
 	return data
 }
+
+func TestCodexStopsWhenWriteFails(t *testing.T) {
+	t.Parallel()
+	e := envtest.New(t)
+	u := ui.New(e.Env, filepath.Join(e.Home, "repo"), false)
+	writeFile(t, filepath.Join(u.Dir, "agents", "codex", "config.toml"), "a = 1\n")
+	dir := filepath.Join(e.Home, ".codex")
+	if err := os.Mkdir(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+	e.Fake.Succeed("codex")
+	if err := Codex(t.Context(), u); err == nil {
+		t.Fatal("want an error when config.toml cannot be written")
+	}
+	if calls := e.Fake.Lines(); len(calls) != 0 {
+		t.Errorf("marketplaces ran after a failed write: %v", calls)
+	}
+}

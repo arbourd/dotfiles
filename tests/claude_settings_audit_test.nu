@@ -128,22 +128,19 @@ def "claude-settings-audit compare.js errors on a missing, blank or non-object r
     assert str contains $r.output 'must be a JSON object'
 }
 
-# The report must match what `dot merge claude` does: the keys it lists as Unapplied are exactly the keys the real
-# _merge_claude_settings changes, and each merged value is what the real merge wrote.
+# Check compare.js against the fixture that the Go merge test also asserts.
 @test
 def "claude-settings-audit compare.js predicts what the real merge writes" [] {
     let c = $in
-    _compare_setup $c r#'{"theme":"dark","gone":null,"allow":["a"],"obj":{"x":1},"added":{"y":[1,2]},"num":2,"empty":"x","same":"s"}'# r#'{"theme":"light","gone":1,"allow":["a","b"],"obj":[1],"num":1,"empty":{},"same":"s","other":"kept"}'#
+    let fixture = $"($DOTFILES)/internal/merge/testdata/claude-merge"
+    _compare_setup $c (open --raw $"($fixture)/settings.jsonc") (open --raw $"($fixture)/live.json")
     cp $"($c.home)/.claude/settings.json" $"($c.home)/before.json"
     let r = _compare $c
     assert equal $r.status 0
     let predicted = _section $r.output 'Unapplied'
     assert ($predicted != "")
 
-    let m = exec $c [zsh '-c' $"source '($DOTFILES)/dot'; _log\() { :; }; HOME='($c.home)'; DIR='($c.home)/repo'; _merge_claude_settings"]
-    assert equal $m.status 0
-
-    let after = $"($c.home)/.claude/settings.json"
+    let after = $"($fixture)/merged.json"
     let lines = $predicted | lines
     let keys = $lines | each {|l| $l | str replace -r ' live=.*' '' } | sort | str join ','
     let changed = (exec $c [jq -n -r --slurpfile a $"($c.home)/before.json" --slurpfile b $after
@@ -159,6 +156,7 @@ def "claude-settings-audit compare.js predicts what the real merge writes" [] {
     }
 
     # applied: a second run has nothing left to change or lose
+    cp $after $"($c.home)/.claude/settings.json"
     let r = _compare $c
     assert equal $r.status 0
     assert equal (_section $r.output 'Unapplied') ""
