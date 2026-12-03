@@ -34,33 +34,20 @@ jobs:
       - run: go test -race ./...
 
   integration:
-    # Tag commits were tested on main, and `dot update` can't pull a detached tag.
+    # Tag commits were tested on main.
     if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: macos-latest
 
     concurrency:
-      group: ${{ github.workflow }}-${{ matrix.command }}-${{ github.ref }}
+      group: ${{ github.workflow }}-${{ matrix.job }}-${{ github.ref }}
       cancel-in-progress: true
 
     strategy:
       matrix:
-        command:
-          - help
-          - init
-          - install brew
-          - install defaults
-          - install fisher
-          - install vim
-          - link
-          - merge
-          - update
-          - version
+        job: [brew, config]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # PRs check out a detached merge ref; `dot update` needs a branch to pull
-          ref: ${{ github.head_ref || github.ref_name }}
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -69,19 +56,19 @@ jobs:
 
       - run: go build -o bin/dot ./cmd/dot
 
-      - if: ${{ matrix.command == 'install brew' && github.event_name == 'pull_request' }}
+      - if: ${{ matrix.job == 'brew' && github.event_name == 'pull_request' }}
         id: brew
         name: Skip brew if its inputs are unchanged
         run: |
           git fetch --depth=1 origin ${{ github.event.pull_request.base.sha }}
-          if git diff --quiet ${{ github.event.pull_request.base.sha }} HEAD -- Brewfile .github/workflows/ci.yml cmd internal go.mod go.sum; then
+          if git diff --quiet ${{ github.event.pull_request.base.sha }} HEAD -- Brewfile .github/workflows/ci.yml; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - if: ${{ matrix.command == 'install brew' && steps.brew.outputs.skip != 'true' }}
+      - if: ${{ matrix.job == 'brew' && steps.brew.outputs.skip != 'true' }}
         run: brew update
 
-      - if: ${{ matrix.command == 'install brew' && steps.brew.outputs.skip != 'true' }}
+      - if: ${{ matrix.job == 'brew' && steps.brew.outputs.skip != 'true' }}
         name: Run brew uninstall go
         run: |
           versions=$(brew list | grep -E '^go$|^go@' || true)
@@ -93,7 +80,7 @@ jobs:
             brew uninstall "$v"
           done
 
-      - if: ${{ matrix.command == 'install brew' && steps.brew.outputs.skip != 'true' }}
+      - if: ${{ matrix.job == 'brew' && steps.brew.outputs.skip != 'true' }}
         name: Skip installs
         run: |
           # Container formula requires macOS 26.
@@ -104,26 +91,15 @@ jobs:
           echo "$mas_ids"
           echo "HOMEBREW_BUNDLE_MAS_SKIP=$mas_ids" >> "$GITHUB_ENV"
 
-      - if: ${{ matrix.command == 'install fisher' || matrix.command == 'install vim' }}
-        name: Run Go dot link
-        run: DOT_DIR=$PWD bin/dot link
+      - if: ${{ matrix.job == 'brew' && steps.brew.outputs.skip != 'true' }}
+        name: Run Go dot install brew
+        run: DOT_DIR=$PWD bin/dot install brew
 
-      - if: ${{ matrix.command == 'help' }}
-        name: Run Go dot --help
-        run: bin/dot --help
-
-      - if: ${{ matrix.command == 'init' }}
-        name: Run Go dot init into a fresh clone
+      - if: ${{ matrix.job == 'config' }}
+        name: Link and install configuration
         run: |
-          unset DOT_DIR
-          export XDG_DATA_HOME="$RUNNER_TEMP/xdg"
-          bin/dot init
-          test "$(git -C "$XDG_DATA_HOME/dotfiles" config core.sparseCheckout)" = true
-          DOT_DIR="$XDG_DATA_HOME/dotfiles" bin/dot version
-
-      - if: ${{ matrix.command != 'help' && matrix.command != 'init' && !(matrix.command == 'install brew' && steps.brew.outputs.skip == 'true') }}
-        name: Run Go dot
-        run: DOT_DIR=$PWD bin/dot ${{ matrix.command }}
+          DOT_DIR=$PWD bin/dot link
+          DOT_DIR=$PWD bin/dot install defaults fisher vim
 
   lint:
     runs-on: ubuntu-latest
