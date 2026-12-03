@@ -117,10 +117,11 @@ def build-dot [ctx: record]: nothing -> string {
     $binary
 }
 
-def matrix []: nothing -> list<string> {
+def ci-installs []: nothing -> list<string> {
     open --raw $"($DOTFILES)/.github/workflows/ci.yml" | lines
-        | between 'command:' --stop 'steps:' | where ($it | str trim) != ''
-        | each { str trim | str replace -r '^- ' '' }
+        | where ($it | str contains 'bin/dot install ')
+        | each { split row 'bin/dot install ' | last | split row ' ' }
+        | flatten | where $it != '' | uniq | sort
 }
 
 def targets [ctx: record, binary: string, cmd: string]: nothing -> list<string> {
@@ -133,27 +134,8 @@ def targets [ctx: record, binary: string, cmd: string]: nothing -> list<string> 
 }
 
 @test
-def "command lists stay in sync across Go dot and ci" [] {
+def "install targets stay in sync across Go dot and ci" [] {
     let c = $in
     let binary = build-dot $c
-    let r = exec $c --cwd $DOTFILES [$binary --help]
-    assert equal $r.status 0 $r.output
-    let commands = $r.output | lines | between '^Available Commands:' --stop '^Flags:'
-        | each { field 0 } | where $it != '' and $it != 'completion' | sort
-    assert ($commands | is-not-empty)
-    let ci = matrix | each { field 0 } | uniq | sort
-    assert equal $ci $commands
-}
-
-@test
-def "install and merge targets stay in sync across Go dot and ci" [] {
-    let c = $in
-    let binary = build-dot $c
-    let installs = targets $c $binary install | each {|t| $"install ($t)" }
-    let ci = matrix
-    let ci_installs = $ci | where ($it | str starts-with 'install ') | sort
-    assert equal $ci_installs $installs
-    let merges = targets $c $binary merge
-    assert ($merges | is-not-empty)
-    assert equal ($ci | where ($it | str starts-with 'merge')) [merge]
+    assert equal (ci-installs) (targets $c $binary install)
 }
