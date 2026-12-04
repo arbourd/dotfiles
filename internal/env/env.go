@@ -3,7 +3,6 @@ package env
 
 import (
 	"context"
-	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -16,7 +15,6 @@ type Env struct {
 	Home        string // $HOME
 	DotDir      string // $DOT_DIR, overrides where the dotfiles live
 	XDGDataHome string // $XDG_DATA_HOME
-	TermProgram string // $TERM_PROGRAM
 	NoColor     bool   // $NO_COLOR is set and non-empty
 
 	Stdout    io.Writer
@@ -33,7 +31,6 @@ func FromOS() *Env {
 		Home:        os.Getenv("HOME"),
 		DotDir:      os.Getenv("DOT_DIR"),
 		XDGDataHome: os.Getenv("XDG_DATA_HOME"),
-		TermProgram: os.Getenv("TERM_PROGRAM"),
 		NoColor:     os.Getenv("NO_COLOR") != "",
 		Stdout:      os.Stdout,
 		Stderr:      os.Stderr,
@@ -77,16 +74,6 @@ func (ExecRunner) Run(ctx context.Context, c Cmd) error {
 
 func (ExecRunner) LookPath(name string) (string, error) {
 	return exec.LookPath(name)
-}
-
-// ExitCode returns the exit status of a command that ran and failed. ok is
-// false when err is nil or the command never ran (for example, not found).
-func ExitCode(err error) (code int, ok bool) {
-	var e interface{ ExitCode() int }
-	if errors.As(err, &e) {
-		return e.ExitCode(), true
-	}
-	return 0, false
 }
 
 // Has reports whether name is on PATH.
