@@ -82,19 +82,7 @@ def "repo claude settings.jsonc marketplace pins still match the Renovate regexe
 
 @test
 def ".claude/skills links to the repo skills" [] {
-    assert equal ($"($DOTFILES)/.claude/skills/orca-settings/SKILL.md" | path type) file
-}
-
-@test
-def "orca-settings defaults.js prints defaults from a given dir and leaves it in place" [] {
-    let c = $in
-    mkdir $"($c.home)/asar/out/shared/orca-profiles"
-    "exports.getDefaultSettings = () => ({ theme: 'system' });\n" | save $"($c.home)/asar/out/shared/orca-profiles/constants.js"
-
-    let r = exec $c [bun $"($DOTFILES)/.agents/skills/orca-settings/scripts/defaults.js" $"($c.home)/asar"]
-    assert equal $r.status 0
-    assert equal ($r.output | from json).theme system
-    assert equal ($"($c.home)/asar/out/shared/orca-profiles/constants.js" | path type) file
+    assert equal ($"($DOTFILES)/.claude/skills/homebrew-drift/SKILL.md" | path type) file
 }
 
 @test

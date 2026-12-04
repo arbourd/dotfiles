@@ -12,14 +12,6 @@
       "source": "github.com/arbourd/git-sync/skills/git-sync/SKILL.md@a2fe34200bacce6785860e506af4053f808d0c6a",
       "version": "v1.0.0"
     },
-    "orca-cli": {
-      "source": "github.com/stablyai/orca/skills/orca-cli/SKILL.md@5c2e28d1e17ae3f61c89ba78c667e685485e3dab",
-      "version": "v1.4.290"
-    },
-    "orchestration": {
-      "source": "github.com/stablyai/orca/skills/orchestration/SKILL.md@5c2e28d1e17ae3f61c89ba78c667e685485e3dab",
-      "version": "v1.4.290"
-    },
     "trash": {
       "source": "github.com/arbourd/trash/skills/trash/SKILL.md@cf2a0be5674052f1048dacad6ce031a9f796e0a7",
       "version": "v0.4.2"

@@ -15,7 +15,7 @@ import (
 var CleanDirs = []string{
 	"", ".config/fish", ".config/fish/completions", ".config/fish/functions",
 	".config/ghostty", ".config/git", ".config/nvim", ".config/zed", ".gnupg", ".local/bin",
-	".local/share/bash-completion/completions", ".orca", ".ssh", ".vim", ".zsh/completions",
+	".local/share/bash-completion/completions", ".ssh", ".vim", ".zsh/completions",
 }
 
 // CleanAgentDirs are home-relative directories scanned for stale agent links.
@@ -72,8 +72,6 @@ var dotfileStepsB = []step{
 	ln("gpg/gpg-agent.conf", ".gnupg/gpg-agent.conf"),
 	mk(".config/nvim/", 0),
 	ln("vim/vimrc", ".config/nvim/init.vim"),
-	mk(".orca/", 0),
-	ln("orca/keybindings.json", ".orca/keybindings.json"),
 	mk(".ssh/", 0o700), // what ssh-keygen creates
 	ln("ssh/config", ".ssh/config"),
 	mk(".vim/", 0),

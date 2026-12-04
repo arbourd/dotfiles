@@ -2,13 +2,10 @@ package merge
 
 import (
 	"bytes"
-	"database/sql"
 	"encoding/json"
-	"fmt"
 	"maps"
 
 	"github.com/tailscale/hujson"
-	_ "modernc.org/sqlite" // registers the pure-Go "sqlite" driver
 )
 
 // parseError reports JSONC that could not be parsed.
@@ -68,12 +65,4 @@ func marshal(v any, indent string) ([]byte, error) {
 		return nil, err
 	}
 	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
-}
-
-func openDB(path string) (*sql.DB, error) {
-	db, err := sql.Open("sqlite", path)
-	if err != nil {
-		return nil, fmt.Errorf("open %s: %w", path, err)
-	}
-	return db, nil
 }

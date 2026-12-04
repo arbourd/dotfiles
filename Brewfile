@@ -109,7 +109,6 @@ cask 'protonvpn'
 cask 'rwts-pdfwriter'
 cask 'sabnzbd'
 cask 'signal'
-cask 'stablyai/orca/orca', trusted: true
 cask 'tailscale-app'
 cask 'terraform-linters/tap/tflint', trusted: true
 cask 'postfinance/tap/topf'
