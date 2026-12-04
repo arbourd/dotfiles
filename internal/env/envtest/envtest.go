@@ -82,7 +82,6 @@ type ExitError struct {
 }
 
 func (e ExitError) Error() string { return fmt.Sprintf("%s: exit status %d", e.Name, e.Code) }
-func (e ExitError) ExitCode() int { return e.Code }
 
 func (r *Runner) Run(ctx context.Context, c env.Cmd) error {
 	r.mu.Lock()
