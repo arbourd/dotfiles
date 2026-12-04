@@ -47,7 +47,7 @@ func runDot(t *testing.T, r *recorder, args ...string) (int, *envtest.Env) {
 	}
 	ts := Targets{
 		Install: r.targets("install", "brew", "defaults", "fisher", "vim"),
-		Merge:   r.targets("merge", "claude", "codex", "orca", "rex"),
+		Merge:   r.targets("merge", "claude", "codex", "rex"),
 	}
 	return run(context.Background(), e.Env, "1.2.3", ts, args), e
 }
@@ -59,7 +59,7 @@ func TestStepOrder(t *testing.T) {
 		want []string
 	}{
 		{[]string{"install"}, []string{"install brew", "install defaults", "install fisher", "install vim"}},
-		{[]string{"merge"}, []string{"merge claude", "merge codex", "merge orca", "merge rex"}},
+		{[]string{"merge"}, []string{"merge claude", "merge codex", "merge rex"}},
 		{[]string{"install", "vim", "brew"}, []string{"install vim", "install brew"}},
 		{[]string{"merge", "rex"}, []string{"merge rex"}},
 	}
@@ -283,7 +283,7 @@ func TestCompletionOffersUntypedTargets(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, e.ErrOut)
 	}
 	got := e.Out.String()
-	for _, want := range []string{"claude\tclaude things", "orca\torca things", "rex\trex things"} {
+	for _, want := range []string{"claude\tclaude things", "rex\trex things"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("completion missing %q: %q", want, got)
 		}
@@ -307,7 +307,7 @@ func TestDefaultTargetsOrder(t *testing.T) {
 	if got, want := names(d.Install), []string{"brew", "defaults", "fisher", "vim"}; !slices.Equal(got, want) {
 		t.Errorf("install targets = %v, want %v", got, want)
 	}
-	if got, want := names(d.Merge), []string{"claude", "codex", "orca", "rex"}; !slices.Equal(got, want) {
+	if got, want := names(d.Merge), []string{"claude", "codex", "rex"}; !slices.Equal(got, want) {
 		t.Errorf("merge targets = %v, want %v", got, want)
 	}
 }

@@ -39,7 +39,6 @@ func DefaultTargets() Targets {
 		Merge: []Target{
 			{"claude", "merges agents/claude/settings.jsonc into ~/.claude/settings.json and config.jsonc into ~/.claude.json, then updates marketplaces", merge.Claude},
 			{"codex", "merges agents/codex/config.toml into ~/.codex/config.toml", merge.Codex},
-			{"orca", "merges orca/settings.jsonc into Orca's profile db", merge.Orca},
 			{"rex", "writes pinned Rex.app preferences with defaults write", merge.Rex},
 		},
 	}

@@ -79,7 +79,6 @@ func TestLinkCreatesDotfileSymlinks(t *testing.T) {
 		{".ssh/config", "ssh/config"},
 		{".config/nvim/init.vim", "vim/vimrc"},
 		{".vim/vimrc", "vim/vimrc"},
-		{".orca/keybindings.json", "orca/keybindings.json"},
 		{".config/zed/settings.json", "zed/settings.json"},
 	}
 	for _, l := range links {

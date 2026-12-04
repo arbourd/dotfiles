@@ -28,7 +28,6 @@ var SparsePatterns = []string{
 	"/ghostty/",
 	"/git/",
 	"/gpg/",
-	"/orca/",
 	"/rex/",
 	"/sh/",
 	"/ssh/",

@@ -172,7 +172,7 @@ func (a *app) root() *cobra.Command {
 			}),
 		},
 		a.targetCommand("install", "installs all packages, or just the targets given", a.targets.Install),
-		a.targetCommand("merge", "merges settings into claude, codex, orca and rex, or just the targets given", a.targets.Merge),
+		a.targetCommand("merge", "merges settings into claude, codex and rex, or just the targets given", a.targets.Merge),
 		&cobra.Command{
 			Use:   "update",
 			Short: "updates the dotfiles repository",

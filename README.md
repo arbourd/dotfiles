@@ -26,7 +26,7 @@ Automated environment as code.
         init        clones dotfiles to ~/.local/share/dotfiles as a sparse checkout
         install     installs all packages, or just the targets given
         link        symlinks dotfiles and removes stale symlinks
-        merge       merges settings into claude, codex, orca and rex, or just the targets given
+        merge       merges settings into claude, codex and rex, or just the targets given
         update      updates the dotfiles repository
         version     prints the dot version and the dotfiles commit sha
 
