@@ -71,7 +71,7 @@ var dotfileStepsB = []step{
 	mk(".gnupg/", 0o700),
 	ln("gpg/gpg-agent.conf", ".gnupg/gpg-agent.conf"),
 	mk(".config/nvim/", 0),
-	ln("vim/vimrc", ".config/nvim/init.vim"),
+	ln("nvim/init.lua", ".config/nvim/init.lua"),
 	mk(".ssh/", 0o700), // what ssh-keygen creates
 	ln("ssh/config", ".ssh/config"),
 	mk(".vim/", 0),

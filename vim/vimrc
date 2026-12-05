@@ -1,5 +1,5 @@
-" vim-plug init (Vim and Neovim share this file but keep separate plugin directories)
-call plug#begin(has('nvim') ? stdpath('data') . '/plugged' : '~/.vim/plugged')
+" vim-plug init
+call plug#begin('~/.vim/plugged')
 
 Plug 'lifepillar/vim-solarized8'
 Plug 'mg979/vim-visual-multi', {'branch': 'master'}
@@ -7,13 +7,6 @@ Plug 'vim-airline/vim-airline'
 Plug 'vim-airline/vim-airline-themes'
 
 call plug#end()
-
-" Neovim enables truecolor by default; use the terminal palette like Vim so airline matches
-if has('nvim')
-  set notermguicolors
-  " Neovim merges the statusline fill's reverse attribute into airline's segments, inverting them
-  autocmd VimEnter,ColorScheme * hi StatusLine cterm=NONE gui=NONE | hi StatusLineNC cterm=NONE gui=NONE
-endif
 
 " Use the Solarized Dark theme (silent: plugin is absent until PlugInstall runs)
 set background=dark
@@ -37,12 +30,9 @@ set shiftwidth=0
 set hidden
 " Persist undo history across sessions
 set undofile
-" Neovim's default undodir is kept: its undo format is incompatible with Vim's
-if !has('nvim')
-  set undodir=~/.vim/undo//
-  if !isdirectory(expand('~/.vim/undo'))
-    call mkdir(expand('~/.vim/undo'), 'p', 0700)
-  endif
+set undodir=~/.vim/undo//
+if !isdirectory(expand('~/.vim/undo'))
+  call mkdir(expand('~/.vim/undo'), 'p', 0700)
 endif
 " Share the macOS clipboard
 set clipboard=unnamed
@@ -71,7 +61,7 @@ set noerrorbells
 set nostartofline
 " Show the cursor position
 set ruler
-" Don’t show the intro message when starting Vim or Neovim
+" Don’t show the intro message when starting Vim
 set shortmess=atI
 " Show the current mode
 set showmode
@@ -87,27 +77,19 @@ inoremap <M-BS> <C-w>
 inoremap <C-a> <Home>
 inoremap <C-e> <End>
 " opt+left/right: word motion
-if has('nvim')
-  " Neovim decodes ESC-prefixed and modified-arrow sequences into <M-…> keys
-  inoremap <M-b> <C-Left>
-  inoremap <M-f> <C-Right>
-  inoremap <M-Left> <C-Left>
-  inoremap <M-Right> <C-Right>
-else
-  " Vim sees the raw sequences: opt+backspace as ESC DEL (no Ghostty keybind),
-  " opt+left/right as ESC b/f or modified arrows, and Home/End
-  inoremap <Esc><Char-127> <C-w>
-  inoremap <Esc><C-h> <C-w>
-  inoremap <Esc>b <C-Left>
-  inoremap <Esc>f <C-Right>
-  inoremap <Esc>[1;3D <C-Left>
-  inoremap <Esc>[1;3C <C-Right>
-  inoremap <Esc>[1~ <Home>
-  inoremap <Esc>[4~ <End>
-  " Keep <Esc> snappy despite the ESC-prefixed mappings above
-  set timeoutlen=300 ttimeout ttimeoutlen=50
-endif
+" Vim sees the raw sequences: opt+backspace as ESC DEL (no Ghostty keybind),
+" opt+left/right as ESC b/f or modified arrows, and Home/End
+inoremap <Esc><Char-127> <C-w>
+inoremap <Esc><C-h> <C-w>
+inoremap <Esc>b <C-Left>
+inoremap <Esc>f <C-Right>
+inoremap <Esc>[1;3D <C-Left>
+inoremap <Esc>[1;3C <C-Right>
+inoremap <Esc>[1~ <Home>
+inoremap <Esc>[4~ <End>
+" Keep <Esc> snappy despite the ESC-prefixed mappings above
+set timeoutlen=300 ttimeout ttimeoutlen=50
 
-" Make bg transparent (inherit parent); guibg covers Neovim's termguicolors
-hi Normal ctermbg=none guibg=NONE
-highlight NonText ctermbg=none guibg=NONE
+" Make bg transparent (inherit parent)
+hi Normal ctermbg=none
+highlight NonText ctermbg=none

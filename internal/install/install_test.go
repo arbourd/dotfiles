@@ -341,7 +341,7 @@ func TestVimOutput(t *testing.T) {
 func TestVimAlsoUpdatesNvim(t *testing.T) {
 	serve(t, &VimPlugURL, "\" plug")
 	u, e := newUI(t, false)
-	write(t, filepath.Join(e.Home, ".config", "nvim", "init.vim"), "")
+	write(t, filepath.Join(e.Home, ".config", "nvim", "init.lua"), "")
 	write(t, filepath.Join(e.Home, ".vim", "vimrc"), "")
 	e.Fake.Succeed("vim")
 	e.Fake.Succeed("nvim")
@@ -349,12 +349,21 @@ func TestVimAlsoUpdatesNvim(t *testing.T) {
 	if err := Vim(context.Background(), u); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"vim +PlugUpdate +PlugClean! +qall", "nvim --headless +if exists(':PlugUpdate') != 2 | cquit | endif +PlugUpdate +PlugClean! +qall"}
+	want := []string{"vim +PlugUpdate +PlugClean! +qall", "nvim --headless +lua vim.pack.update(nil, {force = true}) +qall"}
 	if lines := e.Fake.Lines(); !slices.Equal(lines, want) {
 		t.Fatalf("lines = %q", lines)
 	}
-	plug, err := os.ReadFile(filepath.Join(e.Home, ".local", "share", "nvim", "site", "autoload", "plug.vim"))
-	if err != nil || string(plug) != "\" plug" {
-		t.Fatalf("plug.vim = %q, %v", plug, err)
+}
+
+func TestVimNvimNeedsLink(t *testing.T) {
+	serve(t, &VimPlugURL, "\" plug")
+	u, e := newUI(t, false)
+	write(t, filepath.Join(e.Home, ".vim", "vimrc"), "")
+	e.Fake.Succeed("vim")
+	e.Fake.Succeed("nvim")
+
+	err := Vim(context.Background(), u)
+	if want := "~/.config/nvim/init.lua not found; run 'dot link' first"; err == nil || err.Error() != want {
+		t.Fatalf("err = %v, want %q", err, want)
 	}
 }

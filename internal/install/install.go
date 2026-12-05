@@ -160,47 +160,41 @@ func sparseClone(ctx context.Context, u *ui.UI) bool {
 	return err == nil && strings.TrimSpace(out.String()) == "true"
 }
 
-// Vim installs vim-plug and updates every Vim plugin, and Neovim's too when installed.
+// Vim installs vim-plug and updates every Vim plugin, and Neovim's vim.pack plugins when installed.
 func Vim(ctx context.Context, u *ui.UI) error {
-	if err := plug(ctx, u, plugSpec{
-		bin:      "vim",
-		title:    "Vim",
-		config:   ".vim/vimrc",
-		autoload: ".vim/autoload",
-		args:     []string{"+PlugUpdate", "+PlugClean!", "+qall"},
-	}); err != nil {
+	if err := plug(ctx, u); err != nil {
 		return err
 	}
 	if !env.Has(u.Env.Runner, "nvim") {
 		return nil
 	}
-	// Neovim reads the same vimrc, linked as init.vim.
-	return plug(ctx, u, plugSpec{
-		bin:      "nvim",
-		title:    "Neovim",
-		config:   ".config/nvim/init.vim",
-		autoload: ".local/share/nvim/site/autoload",
-		args:     []string{"--headless", "+if exists(':PlugUpdate') != 2 | cquit | endif", "+PlugUpdate", "+PlugClean!", "+qall"},
+	return nvim(ctx, u)
+}
+
+// nvim updates Neovim's vim.pack plugins, cloning any missing ones.
+func nvim(ctx context.Context, u *ui.UI) error {
+	const config = ".config/nvim/init.lua"
+	u.Log("Neovim")
+	if _, err := os.Stat(filepath.Join(u.Env.Home, config)); err != nil {
+		return fmt.Errorf("~/%s not found; run 'dot link' first", config)
+	}
+	return runEditor(ctx, u, "nvim plugins", env.Cmd{
+		Name: "nvim",
+		Args: []string{"--headless", "+lua vim.pack.update(nil, {force = true})", "+qall"},
 	})
 }
 
-// plugSpec describes an editor managed by vim-plug; paths are home-relative.
-type plugSpec struct {
-	bin, title, config, autoload string
-	args                         []string
-}
-
-func plug(ctx context.Context, u *ui.UI, s plugSpec) error {
-	if err := require(u, s.bin); err != nil {
+func plug(ctx context.Context, u *ui.UI) error {
+	if err := require(u, "vim"); err != nil {
 		return err
 	}
 
-	u.Log(s.title)
-	if _, err := os.Stat(filepath.Join(u.Env.Home, s.config)); err != nil {
-		return fmt.Errorf("~/%s not found; run 'dot link' first", s.config)
+	u.Log("Vim")
+	if _, err := os.Stat(filepath.Join(u.Env.Home, ".vim/vimrc")); err != nil {
+		return fmt.Errorf("~/.vim/vimrc not found; run 'dot link' first")
 	}
 
-	autoload := filepath.Join(u.Env.Home, s.autoload)
+	autoload := filepath.Join(u.Env.Home, ".vim/autoload")
 	if err := paths.Ensure(autoload+"/", 0); err != nil {
 		return err
 	}
@@ -215,18 +209,21 @@ func plug(ctx context.Context, u *ui.UI, s plugSpec) error {
 		return err
 	}
 
-	return u.Spin(s.bin+" plugins", func(stdout, stderr io.Writer) error {
-		c := env.Cmd{
-			Name: s.bin,
-			Args: s.args,
-			// Two newlines dismiss vim-plug prompts without a tty.
-			Stdin: strings.NewReader("\n\n"),
-		}
+	return runEditor(ctx, u, "vim plugins", env.Cmd{
+		Name: "vim",
+		Args: []string{"+PlugUpdate", "+PlugClean!", "+qall"},
+		// Two newlines dismiss vim-plug prompts without a tty.
+		Stdin: strings.NewReader("\n\n"),
+	})
+}
+
+// runEditor runs an editor command under a spinner, showing its output only with -v or on failure.
+func runEditor(ctx context.Context, u *ui.UI, title string, c env.Cmd) error {
+	return u.Spin(title, func(stdout, stderr io.Writer) error {
 		if u.Verbose {
 			c.Stdout, c.Stderr = stdout, stderr
 			return u.Env.Runner.Run(ctx, c)
 		}
-		// Hide the editor's output unless it fails.
 		var buf bytes.Buffer
 		c.Stdout, c.Stderr = &buf, &buf
 		err := u.Env.Runner.Run(ctx, c)
