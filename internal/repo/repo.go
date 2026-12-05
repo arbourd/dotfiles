@@ -30,6 +30,7 @@ var SparsePatterns = []string{
 	"/rex/",
 	"/sh/",
 	"/ssh/",
+	"/lazygit/",
 	"/macos/",
 	"/nvim/",
 	"/vim/",

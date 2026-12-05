@@ -75,6 +75,7 @@ func TestLinkCreatesDotfileSymlinks(t *testing.T) {
 		{".config/ghostty/config", "ghostty/config"},
 		{".config/git/config", "git/config"},
 		{".config/git/gitignore", "git/gitignore"},
+		{"Library/Application Support/lazygit/config.yml", "lazygit/config.yml"},
 		{".gnupg/gpg-agent.conf", "gpg/gpg-agent.conf"},
 		{".ssh/config", "ssh/config"},
 		{".config/nvim/init.lua", "nvim/init.lua"},
