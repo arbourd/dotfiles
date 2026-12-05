@@ -40,7 +40,7 @@ func newFixture(t *testing.T) fixture {
 	root := t.TempDir()
 	src := filepath.Join(root, "src")
 	files := []string{
-		"Brewfile", ".macOS", "sh/.shrc", "git/config", "agents/AGENTS.md", "agents/claude/settings.jsonc",
+		"Brewfile", "macos/defaults.sh", "sh/.shrc", "git/config", "agents/AGENTS.md", "agents/claude/settings.jsonc",
 		"cmd/dot/main.go", "internal/repo/repo.go", "go.mod", "go.sum", ".goreleaser.yaml",
 		"install.sh", "README.md", "LICENSE", "AGENTS.md", "SPEC.md", ".gitignore",
 		"tests/repo_config_test.nu", ".github/workflows/ci.yml", ".agents/skills/x/SKILL.md", ".claude/skills",
@@ -111,7 +111,7 @@ func TestInitFreshCloneIsSparse(t *testing.T) {
 	}
 }
 
-var runtimeFiles = []string{".macOS", "Brewfile", "agents/AGENTS.md", "agents/claude/settings.jsonc", "git/config", "sh/.shrc"}
+var runtimeFiles = []string{"Brewfile", "agents/AGENTS.md", "agents/claude/settings.jsonc", "git/config", "macos/defaults.sh", "sh/.shrc"}
 
 func checkedOut(t *testing.T, dir string) []string {
 	t.Helper()

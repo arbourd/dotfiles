@@ -21,7 +21,6 @@ var CloneURL = "https://github.com/arbourd/dotfiles.git"
 // SparsePatterns allowlist runtime files in a managed non-cone sparse checkout.
 var SparsePatterns = []string{
 	"/Brewfile",
-	"/.macOS",
 	"/agents/",
 	"!/agents/skills.json",
 	"!/agents/vendor-skills",
@@ -31,6 +30,7 @@ var SparsePatterns = []string{
 	"/rex/",
 	"/sh/",
 	"/ssh/",
+	"/macos/",
 	"/nvim/",
 	"/vim/",
 	"/zed/",

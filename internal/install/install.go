@@ -95,7 +95,7 @@ func Brew(ctx context.Context, u *ui.UI) error {
 	})
 }
 
-// Defaults applies the macOS defaults in .macOS.
+// Defaults applies the macOS defaults in macos/defaults.sh.
 func Defaults(ctx context.Context, u *ui.UI) error {
 	u.Log("macOS defaults")
 	return u.SpinCmd(ctx, "macos defaults", env.Cmd{Name: filepath.Join(u.Dir, macOSScript)})

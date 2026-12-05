@@ -3,7 +3,7 @@ package install
 // Repo-relative files that the install targets read. The code builds its paths from these constants.
 const (
 	brewfile    = "Brewfile"
-	macOSScript = ".macOS"
+	macOSScript = "macos/defaults.sh"
 	fishPlugins = "sh/fish_plugins"
 )
 

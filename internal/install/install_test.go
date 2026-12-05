@@ -145,11 +145,11 @@ func TestBrewFailsWhenInstalledBrewIsMissing(t *testing.T) {
 func TestDefaults(t *testing.T) {
 	t.Parallel()
 	u, e := newUI(t, false)
-	e.Fake.Succeed(u.Dir + "/.macOS")
+	e.Fake.Succeed(u.Dir + "/macos/defaults.sh")
 	if err := Defaults(context.Background(), u); err != nil {
 		t.Fatal(err)
 	}
-	if lines := e.Fake.Lines(); !slices.Equal(lines, []string{u.Dir + "/.macOS"}) {
+	if lines := e.Fake.Lines(); !slices.Equal(lines, []string{u.Dir + "/macos/defaults.sh"}) {
 		t.Fatalf("lines = %q", lines)
 	}
 }

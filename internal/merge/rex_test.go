@@ -32,7 +32,7 @@ func TestRexSkipsWithoutPreferences(t *testing.T) {
 func TestRexRunsSettingsScript(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	script := filepath.Join(dir, "rex", "settings.zsh")
+	script := filepath.Join(dir, "rex", "defaults.sh")
 	tests := []struct {
 		name    string
 		fail    bool
