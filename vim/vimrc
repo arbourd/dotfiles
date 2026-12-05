@@ -8,6 +8,13 @@ Plug 'vim-airline/vim-airline-themes'
 
 call plug#end()
 
+" Neovim enables truecolor by default; use the terminal palette like Vim so airline matches
+if has('nvim')
+  set notermguicolors
+  " Neovim merges the statusline fill's reverse attribute into airline's segments, inverting them
+  autocmd VimEnter,ColorScheme * hi StatusLine cterm=NONE gui=NONE | hi StatusLineNC cterm=NONE gui=NONE
+endif
+
 " Use the Solarized Dark theme (silent: plugin is absent until PlugInstall runs)
 set background=dark
 silent! colorscheme solarized8
