@@ -16,6 +16,7 @@ var CleanDirs = []string{
 	"", ".config/fish", ".config/fish/completions", ".config/fish/functions",
 	".config/ghostty", ".config/git", ".config/nvim", ".config/zed", ".gnupg", ".local/bin",
 	".local/share/bash-completion/completions", ".ssh", ".vim", ".zsh/completions",
+	"Library/Application Support/lazygit",
 }
 
 // CleanAgentDirs are home-relative directories scanned for stale agent links.
@@ -68,6 +69,8 @@ var dotfileStepsB = []step{
 	mk(".config/git/private", 0o600),
 	ln("git/config", ".config/git/config"),
 	ln("git/gitignore", ".config/git/gitignore"),
+	mk("Library/Application Support/lazygit/", 0),
+	ln("lazygit/config.yml", "Library/Application Support/lazygit/config.yml"),
 	mk(".gnupg/", 0o700),
 	ln("gpg/gpg-agent.conf", ".gnupg/gpg-agent.conf"),
 	mk(".config/nvim/", 0),
