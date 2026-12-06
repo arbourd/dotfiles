@@ -1,3 +1,3 @@
 git:
-  pagers:
-    - pager: riff --color=on --no-pager --unchanged-style red-green
+  diffRenderers:
+    - command: riff --color=on --no-pager --unchanged-style red-green
