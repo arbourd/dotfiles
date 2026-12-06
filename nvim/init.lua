@@ -1,27 +1,19 @@
 -- Plugins (vim.pack clones missing ones on startup; `dot install vim` updates them)
 vim.pack.add({
-  "https://github.com/lifepillar/vim-solarized8",
+  "https://github.com/navarasu/onedark.nvim",
   "https://github.com/mg979/vim-visual-multi",
-  "https://github.com/vim-airline/vim-airline",
-  "https://github.com/vim-airline/vim-airline-themes",
+  "https://github.com/nvim-lualine/lualine.nvim",
 }, { confirm = false })
 
 local o = vim.opt
 
--- Use the terminal palette (Neovim defaults to truecolor) so colors match Vim and the terminal theme
-o.termguicolors = false
-o.background = "dark"
-pcall(vim.cmd.colorscheme, "solarized8")
+require("onedark").setup({ style = "darker" })
+require("onedark").load()
 
--- Neovim merges the statusline fill's reverse attribute into airline's segments, inverting them
-vim.api.nvim_create_autocmd({ "VimEnter", "ColorScheme" }, {
-  callback = function()
-    vim.cmd("hi StatusLine cterm=NONE gui=NONE | hi StatusLineNC cterm=NONE gui=NONE")
-  end,
-})
+require("lualine").setup({ options = { theme = "onedark" } })
 
 -- Make bg transparent (inherit parent)
-vim.cmd("hi Normal ctermbg=none guibg=NONE | hi NonText ctermbg=none guibg=NONE")
+vim.cmd("hi Normal ctermbg=none guibg=NONE | hi NonText ctermbg=none guibg=NONE | hi EndOfBuffer ctermbg=none guibg=NONE")
 
 -- Use a POSIX shell so shell commands work correctly (login shell is fish)
 o.shell = "/bin/zsh"
@@ -48,8 +40,6 @@ o.errorbells = false
 o.startofline = false
 o.shortmess = "atI"
 o.title = true
-
-vim.g.airline_powerline_fonts = 1
 
 -- opt+delete: delete word
 vim.keymap.set("i", "<M-BS>", "<C-w>")
