@@ -33,6 +33,10 @@
 	defaultBranch = main
 [interactive]
 	diffFilter = riff --color=on --no-pager --unchanged-style red-green
+[merge]
+	autoStash = true
+[rebase]
+	autoStash = true
 [url "https://github.com/"]
 	insteadOf = http://github.com/
 	insteadOf = git://github.com/
