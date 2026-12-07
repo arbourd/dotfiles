@@ -4,7 +4,7 @@ description: Delegate tasks to interactive Codex, Antigravity, or Claude termina
 disable-model-invocation: true
 ---
 
-1. **Prepare.** Read the `$rex` skill for terminal operations. Resolve the Rex session and any window or anchor pane the requested layout needs. Use explicit session and pane IDs for pane commands. Ask if a required target is ambiguous. Create a run directory with `mktemp -d "${TMPDIR:-/tmp}/orchestrate.XXXXXX"`. Save the project path, session ID, and run directory in a run log. Give every assignment a unique task ID within the run.
+1. **Prepare.** Read the `$rex` skill for terminal operations. Resolve the Rex session and any window or anchor pane the requested layout needs. Use explicit session and pane IDs for pane commands. Ask if a required target is ambiguous. Create a run directory with `mktemp -d "${TMPDIR:-/tmp}/orchestrate.XXXXXX"`. Save the project path, session ID, and run directory in a run log. Before launching workers, log each planned task’s unique ID, scope, and dependencies.
 2. **Launch.** Start each worker's interactive CLI (`codex`, `agy`, or `claude`). Default to a tab named for the task and leave focus where it is.
 
    ```sh
@@ -18,7 +18,7 @@ disable-model-invocation: true
 
 ## Worker handoff
 
-When the task finishes or is blocked, write a draft in the run directory. State whether the task finished or is blocked, summarize the outcome, and include changed paths, checks and their results, and any blocker. Rename the draft to the assigned `<task-id>.result.md` path in the same directory so the orchestrator can read it as soon as it appears. Then reply with this standalone line, substituting the task ID, and wait for follow-up.
+When the task finishes or is blocked, write `<task-id>.draft.md` in the run directory. State whether the task finished or is blocked, summarize the outcome, and include changed paths, checks and their results, and any blocker. Rename the draft to the assigned `<task-id>.result.md` path in the same directory so the orchestrator can read it as soon as it appears. Then reply with this standalone line, substituting the task ID, and wait for follow-up.
 
 ```text
 ORCHESTRATE_DONE <task-id>
