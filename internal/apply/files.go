@@ -36,6 +36,7 @@ var copies = []file{
 	{"config/git/config", ".config/git/config", 0o644},
 	{"config/git/gitignore", ".config/git/gitignore", 0o644},
 	{"config/lazygit/config.yml", "Library/Application Support/lazygit/config.yml", 0o644},
+	{"config/leaf/config.toml", ".config/leaf/config.toml", 0o644},
 	{"config/gpg/gpg-agent.conf", ".gnupg/gpg-agent.conf", 0o600},
 	{"config/nvim/init.lua", ".config/nvim/init.lua", 0o644},
 	{"config/ssh/config", ".ssh/config", 0o600},

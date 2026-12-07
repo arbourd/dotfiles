@@ -72,6 +72,9 @@
   "config/lazygit/config.yml": [
     "9a7c2e7859097dd5d823698039ac7c1fe53159e0ff5d1a2f3ac1a7717ff63045"
   ],
+  "config/leaf/config.toml": [
+    "e1986fac7e0b084668af93e236ec33ce8e76937230b1e115bd94bc75576bf82f"
+  ],
   "config/macos/defaults.sh": [
     "09c5d297704ccbef4d1d6eecfdea5d5d6351a08f853fc1dc7b8489b865575b95"
   ],
