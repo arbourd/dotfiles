@@ -19,6 +19,14 @@ theme = "one-half-light"
 # Default: true
 status_line_use_colors = true
 
+[tui.keymap.composer]
+# Default: unset
+queue = []
+
+[features]
+# Default: true
+mentions_v2 = false
+
 [marketplaces.agent-skills]
 source_type = "git"
 source = "https://github.com/addyosmani/agent-skills.git"
