@@ -1,29 +1,38 @@
 #!/bin/sh
 set -e
 
-# Default: unset
-defaults write com.superlogical.rex Workspace.appearance -string dark
+# Default: system
+defaults write com.superlogical.rex Workspace.appearance -string "dark"
 
-# Default: unset
-defaults write com.superlogical.rex Workspace.interfaceStyle -string useTheme
+# Default: comfortable
+defaults write com.superlogical.rex Workspace.paneDensity -string "comfortable"
 
-# Default: unset
-defaults write com.superlogical.rex Workspace.paneDensity -string comfortable
+# Default: default
+defaults write com.superlogical.rex Workspace.shellIconTheme -string "themed"
 
-# Default: unset
-defaults write com.superlogical.rex Workspace.sidebarPosition -string left
+# Default: top
+defaults write com.superlogical.rex Workspace.tabBarEdge -string "top"
 
-# Default: unset
-defaults write com.superlogical.rex Workspace.tabStyle -string vertical
+# Default: always
+defaults write com.superlogical.rex Workspace.tabIconColorMode -string "activeTabs"
 
-# Default: unset
-defaults write com.superlogical.rex Workspace.terminalCursorStyle -string underline
+# Default: horizontal
+defaults write com.superlogical.rex Workspace.tabStyle -string "horizontal"
 
-# Default: unset
+# Default: false
+defaults write com.superlogical.rex Workspace.tabsFillAvailableSpace -bool true
+
+# Default: block
+defaults write com.superlogical.rex Workspace.terminalCursorStyle -string "underline"
+
+# Default: Menlo
 defaults write com.superlogical.rex Workspace.terminalFontName -string "Source Code Pro for Powerline"
 
-# Default: unset
-defaults write com.superlogical.rex Workspace.terminalFontPointSize -float 14
-
 # Default: ""
-defaults write com.superlogical.rex Workspace.terminalStartupCommand -string /opt/homebrew/bin/fish
+defaults write com.superlogical.rex Workspace.terminalStartupCommand -string "/opt/homebrew/bin/fish"
+
+# Default: false
+defaults write com.superlogical.rex rex.agents.names-sessions -bool false
+
+# Default: false
+defaults write com.superlogical.rex rex.client.remoteControl -bool true
