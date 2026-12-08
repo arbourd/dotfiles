@@ -14,13 +14,16 @@ defaults write com.superlogical.rex Workspace.shellIconTheme -string "themed"
 defaults write com.superlogical.rex Workspace.tabBarEdge -string "top"
 
 # Default: always
-defaults write com.superlogical.rex Workspace.tabIconColorMode -string "activeTabs"
+defaults write com.superlogical.rex Workspace.tabIconColorMode -string "always"
+
+# Default: 3
+defaults write com.superlogical.rex Workspace.tabIconCount -int 5
 
 # Default: horizontal
 defaults write com.superlogical.rex Workspace.tabStyle -string "horizontal"
 
 # Default: false
-defaults write com.superlogical.rex Workspace.tabsFillAvailableSpace -bool true
+defaults write com.superlogical.rex Workspace.tabsFillAvailableSpace -bool false
 
 # Default: block
 defaults write com.superlogical.rex Workspace.terminalCursorStyle -string "underline"
