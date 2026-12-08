@@ -80,6 +80,28 @@ func TestCodexKeepsLiveKeysAndLayersRepoTables(t *testing.T) {
 	}
 }
 
+func TestPreviewCodexKeepsLiveInput(t *testing.T) {
+	t.Parallel()
+	e := envtest.New(t)
+	u := ui.New(e.Env, filepath.Join(e.Home, "repo"), false)
+	writeFile(t, filepath.Join(u.Dir, "agents", "codex", "config.toml"), "[marketplaces.demo]\nref = \"v2\"\n")
+	writeFile(t, filepath.Join(e.Home, ".codex", "config.toml"), "[marketplaces.demo]\nref = \"v1\"\n")
+
+	files, err := PreviewCodex(u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := func(v any) any {
+		return v.(map[string]any)["marketplaces"].(map[string]any)["demo"].(map[string]any)["ref"]
+	}
+	if got := ref(files[0].Live); got != "v1" {
+		t.Fatalf("live ref = %v, want v1", got)
+	}
+	if got := ref(files[0].Merged); got != "v2" {
+		t.Fatalf("merged ref = %v, want v2", got)
+	}
+}
+
 func TestCodexKeepsMalformedConfigPrivate(t *testing.T) {
 	t.Parallel()
 	e := envtest.New(t)
