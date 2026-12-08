@@ -16,9 +16,10 @@ type Step func(ctx context.Context, u *ui.UI) error
 
 // Target is a named install or merge step.
 type Target struct {
-	Name string
-	Desc string
-	Run  Step
+	Name    string
+	Desc    string
+	Run     Step
+	Preview func(*ui.UI) ([]merge.FilePreview, error)
 }
 
 // Targets lists a command's targets in their default run order.
@@ -31,15 +32,15 @@ type Targets struct {
 func DefaultTargets() Targets {
 	return Targets{
 		Install: []Target{
-			{"brew", "installs homebrew packages", install.Brew},
-			{"defaults", "installs macos defaults", install.Defaults},
-			{"fisher", "installs fisher packages", install.Fisher},
-			{"vim", "installs vim and neovim plugins (neovim when installed)", install.Vim},
+			{"brew", "installs homebrew packages", install.Brew, nil},
+			{"defaults", "installs macos defaults", install.Defaults, nil},
+			{"fisher", "installs fisher packages", install.Fisher, nil},
+			{"vim", "installs vim and neovim plugins (neovim when installed)", install.Vim, nil},
 		},
 		Merge: []Target{
-			{"claude", "merges agents/claude/settings.jsonc into ~/.claude/settings.json and config.jsonc into ~/.claude.json, then updates marketplaces", merge.Claude},
-			{"codex", "merges agents/codex/config.toml into ~/.codex/config.toml", merge.Codex},
-			{"rex", "writes pinned Rex.app preferences with defaults write", merge.Rex},
+			{"claude", "merges agents/claude/settings.jsonc into ~/.claude/settings.json and config.jsonc into ~/.claude.json, then updates marketplaces", merge.Claude, merge.PreviewClaude},
+			{"codex", "merges agents/codex/config.toml into ~/.codex/config.toml", merge.Codex, merge.PreviewCodex},
+			{"rex", "writes pinned Rex.app preferences with defaults write", merge.Rex, nil},
 		},
 	}
 }

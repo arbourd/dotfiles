@@ -259,6 +259,11 @@ func TestClaudeSettingsFailures(t *testing.T) {
 			wantErr: "claude merge failed (config.jsonc)",
 		},
 		{
+			name:    "non-object repo patch",
+			repo:    map[string]string{"settings.jsonc": "{}\n", "config.jsonc": "[1]"},
+			wantErr: "claude merge failed (config.jsonc): repo patch must be a JSON object",
+		},
+		{
 			name:    "missing settings",
 			repo:    map[string]string{"config.jsonc": "{}\n"},
 			wantErr: "claude merge produced nothing (settings.jsonc missing?)",
@@ -279,9 +284,13 @@ func TestClaudeSettingsFailures(t *testing.T) {
 			writeFile(t, configPath, "{\"app\":1}\n")
 			e.Fake.Succeed("claude")
 
+			_, previewErr := PreviewClaude(u)
 			err := Claude(t.Context(), u)
 			if err == nil || !strings.HasPrefix(err.Error(), tt.wantErr) {
 				t.Fatalf("err = %v, want prefix %q", err, tt.wantErr)
+			}
+			if previewErr == nil || previewErr.Error() != err.Error() {
+				t.Errorf("preview error = %v, want %v", previewErr, err)
 			}
 			for path, want := range map[string]string{setPath: "{\"local\":\"kept\"}\n", configPath: "{\"app\":1}\n"} {
 				if data, _ := os.ReadFile(path); string(data) != want {

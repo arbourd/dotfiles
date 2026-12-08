@@ -36,3 +36,10 @@ Automated environment as code.
 
       Use "dot [command] --help" for more information about a command.
       ```
+
+## Merge previews
+
+Run `dot merge claude --dry-run` or `dot merge codex --dry-run` to preview
+settings changes without writing files or updating marketplaces. It prints a
+JSON array of each file pair’s `repo_path`, `live_path`, `repo`, `live`, and
+`merged` values. The preview includes raw settings values.

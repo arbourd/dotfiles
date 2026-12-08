@@ -11,20 +11,20 @@ Compare `agents/claude/settings.jsonc` with `~/.claude/settings.json` and `agent
 ## Rules
 
 - Get approval before editing repo settings. The user runs `dot merge claude`.
-- Read live settings through `compare.js`. It masks by key name, so check commands, arguments, and URLs for secrets before reporting. Ask the user for any masked value you need.
+- Read live settings through `compare.nu`. It masks by key name, so check commands, arguments, and URLs for secrets before reporting. Ask the user for any masked value you need.
 - Keep secrets and machine-specific settings out of the shared repo.
 - The repo files hold only settings we chose to set, each with a `// Default: ...` comment. A key equal to its default is deliberate; leave it.
 - A key goes in `config.jsonc` if the docs list it under "Global config settings" (https://code.claude.com/docs/en/settings-reference), since Claude Code reads those only from `~/.claude.json` and ignores them in `settings.json`. Every other key goes in `settings.jsonc`.
 
 ## Procedure
 
-1. Run the comparison. It runs the same `json_patch` as `dot merge claude`, without writing anything. It prints one block per file pair, each naming the repo file it read (check it's the checkout `dot` merges from), with sections:
+1. Run the comparison with Nushell and Go from the checkout you want to audit. The script calls the checkout’s `go run ./cmd/dot merge claude --dry-run` and prints these sections for each file pair.
    - Unapplied: every change the merge would make, as live → merged.
    - Live drift: live keys the repo file lacks.
    - Merge risks: the Unapplied lines that lose live data.
 
    ```bash
-   bun .agents/skills/claude-settings-audit/scripts/compare.js
+   nu .agents/skills/claude-settings-audit/scripts/compare.nu
    ```
 
 2. **Drift.** For each live key the repo file lacks, including entries nested under keys we set (a plugin the repo dropped stays enabled, since the merge never deletes), show a table of key, live value, default, and machine-specific. Add only the ones the user wants. Flag these as likely machine-specific and recommend leaving them out:
@@ -47,13 +47,13 @@ Compare `agents/claude/settings.jsonc` with `~/.claude/settings.json` and `agent
 
 ## Merge model
 
-- **Live files:** Claude Code writes to them too (`/config`, `/model`, `/plugin`), and other tools install `hooks` in `settings.json`. `~/.claude.json` is mostly app state (history, counters, per-project data), which `compare.js` hides from Live drift.
-- **Merge:** `sqlite3`'s `json()` parses both files as JSONC and `json_patch` (RFC 7396) merges them, repo winning. Objects merge key by key. Arrays and scalars replace wholesale. A `null` in the repo deletes the live key, but removing a key from the repo leaves it live.
+- **Live files:** Claude Code writes to them too (`/config`, `/model`, `/plugin`), and other tools install `hooks` in `settings.json`. `~/.claude.json` is mostly app state (history, counters, per-project data), which `compare.nu` hides from Live drift.
+- **Merge:** `dot merge claude` parses JSONC and applies JSON Merge Patch (RFC 7396), with the repo winning. The audit uses the read-only preview from the same Go merge code. Objects merge key by key. Arrays and scalars replace wholesale. A `null` in the repo deletes the live key, but removing a key from the repo leaves it live.
 - **Why `hooks` never goes in `settings.jsonc`:** the merge would replace the live array and wipe hooks installed by other tools. A test in `tests/repo_config_test.nu` enforces this.
 
 ## Known limits
 
-`compare.js` reads sqlite's output with `JSON.parse`, so a change that doesn't survive that parse is invisible even though the merge rewrites it: integers beyond 2^53 (such as 20-digit IDs), `1` vs `1.0`, and `0` vs `-0`. Settings rarely hold such values. If one matters, compare the `json_patch` text in `sqlite3` directly. Duplicate keys in a file also collapse to the last one.
+The Go preview preserves JSON number literals. Nushell can lose precision when reporting integers outside the signed 64-bit range and can treat equivalent numeric forms such as `1` and `1.0` as equal.
 
 ## Report
 

@@ -1,0 +1,85 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/arbourd/dotfiles/internal/env/envtest"
+)
+
+func TestMergePreview(t *testing.T) {
+	e := envtest.New(t)
+	e.DotDir = t.TempDir()
+	for name, data := range map[string]string{
+		"Brewfile":                     "",
+		"agents/claude/settings.jsonc": `{/* comment */ "big":9007199254740993,"fraction":1.0,}`,
+		"agents/claude/config.jsonc":   `{"copyOnSelect":false}`,
+		"agents/codex/config.toml":     "[tui]\ntheme = 'dark'\n",
+	} {
+		path := filepath.Join(e.DotDir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e.Fake.Succeed("claude")
+	e.Fake.Succeed("codex")
+	if code := Main(context.Background(), e.Env, "", []string{"merge", "claude", "codex", "--dry-run"}); code != 0 {
+		t.Fatalf("exit %d: %s", code, e.ErrOut)
+	}
+	var files []struct {
+		RepoPath           string `json:"repo_path"`
+		LivePath           string `json:"live_path"`
+		Repo, Live, Merged json.RawMessage
+	}
+	if err := json.Unmarshal(e.Out.Bytes(), &files); err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 3 {
+		t.Fatalf("got %d file pairs, want 3", len(files))
+	}
+	for i, want := range []string{`{"big":9007199254740993,"fraction":1.0}`, `{"copyOnSelect":false}`, `{"tui":{"theme":"dark"}}`} {
+		if string(files[i].Repo) != want || string(files[i].Merged) != want || string(files[i].Live) != "{}" {
+			t.Errorf("file %d: repo=%s live=%s merged=%s, want repo and merged %s and live {}", i, files[i].Repo, files[i].Live, files[i].Merged, want)
+		}
+		if !strings.HasPrefix(files[i].RepoPath, e.DotDir+"/") || !strings.HasPrefix(files[i].LivePath, e.Home+"/") {
+			t.Errorf("unexpected paths: %s → %s", files[i].RepoPath, files[i].LivePath)
+		}
+	}
+	entries, err := os.ReadDir(e.Home)
+	if err != nil || len(entries) != 0 || len(e.Fake.Calls()) != 0 || e.ErrOut.Len() != 0 {
+		t.Fatalf("preview side effects: entries=%v err=%v calls=%v stderr=%s", entries, err, e.Fake.Lines(), e.ErrOut)
+	}
+
+	if err := os.WriteFile(filepath.Join(e.DotDir, "agents/codex/config.toml"), []byte("broken = ["), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e.Out.Reset()
+	if code := Main(context.Background(), e.Env, "", []string{"merge", "claude", "codex", "--dry-run"}); code != 1 || e.Out.Len() != 0 || !strings.Contains(e.ErrOut.String(), "decode ") {
+		t.Fatalf("exit %d, stdout=%q stderr=%q", code, e.Out, e.ErrOut)
+	}
+}
+
+func TestMergePreviewRequiresSafeArguments(t *testing.T) {
+	for _, tt := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--dry-run"}, "merge --dry-run requires a target"},
+		{[]string{"rex", "--dry-run"}, `merge target "rex" does not support --dry-run`},
+		{[]string{"claude", "rex", "--dry-run"}, `merge target "rex" does not support --dry-run`},
+	} {
+		e := envtest.New(t)
+		args := append([]string{"merge"}, tt.args...)
+		code := Main(context.Background(), e.Env, "", args)
+		if code != 1 || !strings.Contains(e.ErrOut.String(), tt.want) || e.Out.Len() != 0 || len(e.Fake.Calls()) != 0 {
+			t.Errorf("%v: exit %d, stdout=%q stderr=%q calls=%v", args, code, e.Out, e.ErrOut, e.Fake.Lines())
+		}
+	}
+}
