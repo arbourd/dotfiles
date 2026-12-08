@@ -80,6 +80,25 @@ func TestCodexKeepsLiveKeysAndLayersRepoTables(t *testing.T) {
 	}
 }
 
+func TestCodexKeepsMalformedConfigPrivate(t *testing.T) {
+	t.Parallel()
+	e := envtest.New(t)
+	u := ui.New(e.Env, filepath.Join(e.Home, "repo"), false)
+	live := filepath.Join(e.Home, ".codex", "config.toml")
+	writeFile(t, filepath.Join(u.Dir, "agents", "codex", "config.toml"), "a = 1\n")
+	writeFile(t, live, "a = [\n")
+	if err := os.Chmod(live, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := Codex(t.Context(), u); err == nil {
+		t.Fatal("err = nil, want decode error")
+	}
+	if fi, err := os.Stat(live); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("mode = %v, err = %v; want 0600", fi, err)
+	}
+}
+
 func TestCodexCreatesConfigWhenMissing(t *testing.T) {
 	t.Parallel()
 	e := envtest.New(t)

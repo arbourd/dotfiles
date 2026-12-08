@@ -22,64 +22,66 @@ func Claude(ctx context.Context, u *ui.UI) error {
 }
 
 func claudeSettings(u *ui.UI) error {
-	home := u.Env.Home
-	if err := paths.Ensure(filepath.Join(home, ".claude")+"/", 0); err != nil {
+	files, err := PreviewClaude(u)
+	if err != nil {
 		return err
 	}
-
-	files := []struct{ repo, live string }{
-		{claudeSettingsFile, filepath.Join(home, ".claude", "settings.json")},
-		{claudeConfigFile, filepath.Join(home, ".claude.json")},
+	if err := paths.Ensure(filepath.Join(u.Env.Home, ".claude")+"/", 0); err != nil {
+		return err
 	}
-
-	// Merge both before writing either, so a missing or invalid file leaves both untouched.
-	merged := make([][]byte, len(files))
-	for i, f := range files {
-		out, err := mergeFile(f.live, filepath.Join(u.Dir, f.repo))
+	for _, file := range files {
+		out, err := marshal(file.Merged, "  ")
 		if err != nil {
-			return fmt.Errorf("claude merge failed (%s): %w", filepath.Base(f.repo), err)
-		}
-		if len(out) == 0 {
-			return fmt.Errorf("claude merge produced nothing (%s missing?)", filepath.Base(f.repo))
-		}
-		merged[i] = out
-	}
-
-	for i, f := range files {
-		if err := writeReplace(f.live, merged[i]); err != nil {
 			return err
 		}
-		u.Status(ui.Merged, filepath.Join(u.Dir, f.repo)+" → "+f.live)
+		if err := writeReplace(file.LivePath, append(out, '\n')); err != nil {
+			return err
+		}
+		u.Status(ui.Merged, file.RepoPath+" → "+file.LivePath)
 	}
 	return nil
 }
 
-// mergeFile patches the repo file over the live file; a missing repo file is empty.
-func mergeFile(livePath, repoPath string) ([]byte, error) {
-	repo, err := os.ReadFile(repoPath)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+// PreviewClaude computes both Claude file merges.
+func PreviewClaude(u *ui.UI) ([]FilePreview, error) {
+	files := []FilePreview{
+		{RepoPath: filepath.Join(u.Dir, claudeSettingsFile), LivePath: filepath.Join(u.Env.Home, ".claude", "settings.json")},
+		{RepoPath: filepath.Join(u.Dir, claudeConfigFile), LivePath: filepath.Join(u.Env.Home, ".claude.json")},
 	}
+	for i, f := range files {
+		var err error
+		files[i], err = previewClaudeFile(f)
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, fmt.Errorf("claude merge produced nothing (%s missing?)", filepath.Base(f.RepoPath))
+		}
+		if err != nil {
+			return nil, fmt.Errorf("claude merge failed (%s): %w", filepath.Base(f.RepoPath), err)
+		}
+	}
+	return files, nil
+}
+
+// previewClaudeFile fills in f's parsed files and merge. A missing live file is {}.
+func previewClaudeFile(f FilePreview) (FilePreview, error) {
+	repo, err := os.ReadFile(f.RepoPath)
 	if err != nil {
-		return nil, err
+		return f, err
 	}
-	live, err := os.ReadFile(livePath)
+	live, err := os.ReadFile(f.LivePath)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, err
+		return f, err
 	}
-	patch, err := parseJSONC(repo)
-	if err != nil {
-		return nil, err
+	if f.Repo, err = parseJSONC(repo); err != nil {
+		return f, err
 	}
-	target, err := parseJSONC(live)
-	if err != nil {
-		return nil, err
+	if _, ok := f.Repo.(map[string]any); !ok {
+		return f, errors.New("repo patch must be a JSON object")
 	}
-	out, err := marshal(mergePatch(target, patch), "  ")
-	if err != nil {
-		return nil, err
+	if f.Live, err = parseJSONC(live); err != nil {
+		return f, err
 	}
-	return append(out, '\n'), nil
+	f.Merged = mergePatch(f.Live, f.Repo)
+	return f, nil
 }
 
 // writeReplace atomically replaces path without following a symlink there.

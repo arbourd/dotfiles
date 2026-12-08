@@ -2,7 +2,9 @@ package merge
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -21,36 +23,17 @@ func Codex(ctx context.Context, u *ui.UI) error {
 }
 
 func codexConfig(u *ui.UI) error {
-	live := filepath.Join(u.Env.Home, ".codex", "config.toml")
-	repo := filepath.Join(u.Dir, codexConfigFile)
-	// Codex keeps config.toml at 0600; ~/.codex itself stays at Codex's default.
-	if err := paths.Ensure(live, 0o600); err != nil {
+	// Keep config.toml private, even when the merge below fails.
+	if err := paths.Ensure(filepath.Join(u.Env.Home, ".codex", "config.toml"), 0o600); err != nil {
 		return err
 	}
-
-	liveData, err := os.ReadFile(live)
+	files, err := PreviewCodex(u)
 	if err != nil {
-		return fmt.Errorf("read %s: %w", live, err)
+		return err
 	}
-	repoData, err := os.ReadFile(repo)
-	if err != nil {
-		return fmt.Errorf("read %s: %w", repo, err)
-	}
-
-	var merged map[string]any
-	if err := toml.Unmarshal(liveData, &merged); err != nil {
-		return fmt.Errorf("decode %s: %w", live, err)
-	}
-	if merged == nil {
-		merged = make(map[string]any)
-	}
-	var repoMap map[string]any
-	if err := toml.Unmarshal(repoData, &repoMap); err != nil {
-		return fmt.Errorf("decode %s: %w", repo, err)
-	}
-	deepMerge(merged, repoMap)
-
-	output, err := toml.Marshal(merged)
+	file := files[0]
+	live := file.LivePath
+	output, err := toml.Marshal(file.Merged)
 	if err != nil {
 		return fmt.Errorf("encode %s: %w", live, err)
 	}
@@ -74,8 +57,34 @@ func codexConfig(u *ui.UI) error {
 	if err := os.Rename(tmpName, live); err != nil {
 		return fmt.Errorf("replace %s: %w", live, err)
 	}
-	u.Status(ui.Merged, fmt.Sprintf("%s → %s", repo, live))
+	u.Status(ui.Merged, fmt.Sprintf("%s → %s", file.RepoPath, live))
 	return nil
+}
+
+// PreviewCodex computes the Codex config merge. A missing live file is empty.
+func PreviewCodex(u *ui.UI) ([]FilePreview, error) {
+	live := filepath.Join(u.Env.Home, ".codex", "config.toml")
+	repo := filepath.Join(u.Dir, codexConfigFile)
+	liveData, err := os.ReadFile(live)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("read %s: %w", live, err)
+	}
+	repoData, err := os.ReadFile(repo)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", repo, err)
+	}
+	liveMap := make(map[string]any)
+	if err := toml.Unmarshal(liveData, &liveMap); err != nil {
+		return nil, fmt.Errorf("decode %s: %w", live, err)
+	}
+	repoMap := make(map[string]any)
+	if err := toml.Unmarshal(repoData, &repoMap); err != nil {
+		return nil, fmt.Errorf("decode %s: %w", repo, err)
+	}
+	merged := make(map[string]any)
+	deepMerge(merged, liveMap)
+	deepMerge(merged, repoMap)
+	return []FilePreview{{RepoPath: repo, LivePath: live, Repo: repoMap, Live: liveMap, Merged: merged}}, nil
 }
 
 func codexMarketplaces(ctx context.Context, u *ui.UI) error {
@@ -93,10 +102,13 @@ func codexMarketplaces(ctx context.Context, u *ui.UI) error {
 func deepMerge(dst, src map[string]any) {
 	for key, value := range src {
 		if srcMap, ok := value.(map[string]any); ok {
-			if dstMap, ok := dst[key].(map[string]any); ok {
-				deepMerge(dstMap, srcMap)
-				continue
+			dstMap, ok := dst[key].(map[string]any)
+			if !ok {
+				dstMap = make(map[string]any)
+				dst[key] = dstMap
 			}
+			deepMerge(dstMap, srcMap)
+			continue
 		}
 		dst[key] = value
 	}

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/arbourd/dotfiles/internal/env"
 	"github.com/arbourd/dotfiles/internal/link"
+	"github.com/arbourd/dotfiles/internal/merge"
 	"github.com/arbourd/dotfiles/internal/paths"
 	"github.com/arbourd/dotfiles/internal/repo"
 	"github.com/arbourd/dotfiles/internal/ui"
@@ -214,15 +216,28 @@ func noArgs(cmd *cobra.Command, args []string) error {
 }
 
 // targetCommand builds install or merge, running named targets in order or all targets by default.
+// Targets with a Preview add --dry-run, which prints their merges as JSON instead of running them.
 func (a *app) targetCommand(name, short string, ts []Target) *cobra.Command {
-	return &cobra.Command{
+	var dryRun bool
+	cmd := &cobra.Command{
 		Use:         name + " [TARGET]...",
 		Short:       short,
 		Long:        short + "\n\n" + targetHelp(ts),
 		Annotations: map[string]string{"targets": targetHelp(ts)},
 		Args: func(_ *cobra.Command, args []string) error {
-			_, err := selectTargets(name, ts, args)
-			return err
+			selected, err := selectTargets(name, ts, args)
+			if err != nil || !dryRun {
+				return err
+			}
+			if len(args) == 0 {
+				return usageErrorf("error: %s --dry-run requires a target", name)
+			}
+			for _, t := range selected {
+				if t.Preview == nil {
+					return usageErrorf("error: %s target %q does not support --dry-run", name, t.Name)
+				}
+			}
+			return nil
 		},
 		ValidArgsFunction: func(_ *cobra.Command, args []string, _ string) ([]cobra.Completion, cobra.ShellCompDirective) {
 			var out []cobra.Completion
@@ -233,17 +248,43 @@ func (a *app) targetCommand(name, short string, ts []Target) *cobra.Command {
 			}
 			return out, cobra.ShellCompDirectiveNoFileComp
 		},
-		RunE: a.step(func(ctx context.Context, u *ui.UI, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			selected, _ := selectTargets(name, ts, args)
+			u := a.ui()
+			if err := a.needRepo(u); err != nil {
+				return err
+			}
+			if dryRun {
+				return preview(a.env.Stdout, u, selected)
+			}
+			// After the dry-run branch: this warning goes to stdout and would corrupt the JSON.
+			paths.WarnLocation(u, a.env)
 			if len(args) == 0 && name == "merge" {
 				u.Log("Merging settings")
 			}
 			for _, t := range selected {
-				if err := t.Run(ctx, u); err != nil {
+				if err := t.Run(cmd.Context(), u); err != nil {
 					return err
 				}
 			}
 			return nil
-		}),
+		},
 	}
+	if slices.ContainsFunc(ts, func(t Target) bool { return t.Preview != nil }) {
+		cmd.Flags().BoolVar(&dryRun, "dry-run", false, "prints the merge inputs and results as JSON without writing")
+	}
+	return cmd
+}
+
+// preview writes the merge previews of ts to w as one JSON array.
+func preview(w io.Writer, u *ui.UI, ts []Target) error {
+	var files []merge.FilePreview
+	for _, t := range ts {
+		f, err := t.Preview(u)
+		if err != nil {
+			return err
+		}
+		files = append(files, f...)
+	}
+	return merge.WritePreview(w, files)
 }

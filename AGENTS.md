@@ -14,6 +14,8 @@ For a new machine, run `install.sh`: it installs Homebrew if missing, installs `
 
 The main command is in `cmd/dot`. `internal/cli` defines cobra commands; `targets.go` holds the install and merge targets table that drives help, completion, validation, and step order. A step is `func(ctx, *ui.UI) error`. Cobra generates completions with `dot completion fish|bash|zsh` from the targets table.
 
+Use `dot merge claude --dry-run` or `dot merge codex --dry-run` to preview each file pair with the same Go parser and merge code used for writes.
+
 When adding or changing a target, update `internal/cli/targets.go` and its implementation in `internal/install` or `internal/merge`. Wrap external install commands with `ui.SpinCmd` or `ui.Spin`; output is shown directly with `-v` and otherwise handled by the spinner.
 
 Install pins live in `internal/install/pins.go`, which Renovate updates. Keep each `// renovate:` comment directly above its version const, with the commit const on the next line.
