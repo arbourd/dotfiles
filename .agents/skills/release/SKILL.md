@@ -16,7 +16,7 @@ Invoke as `$release [major|minor|patch]`.
 
 2. Review the plan's first-parent commits and read linked PRs with `gh pr view N`. Use the supplied bump and flag any mismatch with the changes. If omitted, recommend a bump in one sentence based on the reviewed changes. Offer Patch, Minor, and Major in a dialog with the recommended option first and each option's version and a brief description. Use chat if needed. Wait for the user's choice.
 
-3. Start the release notes with `## Changelog`, followed by one Markdown bullet list using verbatim PR titles with `#N` or commit subjects with the short SHA. Include each reference once. Omit dependency bumps, bot changes, typos, and changes limited to Renovate, CI, tests, skills, or agent instructions.
+3. Start the release notes with `## Changelog`, followed by one Markdown bullet list using PR titles with `#N` or commit subjects with the short SHA, each prefixed with the changed area and lowercased, like `git: ignore .tmp dirs abc1234`. Never use parentheses. Include each reference once. Omit dependency bumps, bot changes, typos, and changes limited to Renovate, CI, tests, skills, or agent instructions.
 
 4. Show the chosen version and changelog. After explicit approval to create the GitHub draft, save the notes under `mktemp -d "${TMPDIR:-/tmp}/release-notes.XXXXXX"` and create the draft with the reviewed plan's `sha`.
 
