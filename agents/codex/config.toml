@@ -13,7 +13,7 @@ copy_on_select = "never"
 # Default: true
 show_tooltips = false
 # Default: ["model-with-reasoning", "current-dir", "thread-name"]
-status_line = ["model", "reasoning", "project-name", "context-used", "context-window-size", "estimated-thread-cost", "pull-request-number"]
+status_line = ["model", "reasoning", "project-name", "context-used", "context-window-size", "pull-request-number", "five-hour-limit", "weekly-limit"]
 # Default: unset
 theme = "one-half-light"
 # Default: true
