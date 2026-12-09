@@ -24,4 +24,8 @@ if test -e /opt/homebrew/bin/zoxide
     zoxide init fish | source
 end
 
+if command -q wt
+    wt config shell init fish | source
+end
+
 source ~/.config/fish/private.fish
