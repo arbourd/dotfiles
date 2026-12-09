@@ -2,6 +2,10 @@
 
 This repository automates a macOS environment. Symlink dotfiles into place. For configuration that an app rewrites, add a `dot merge` target.
 
+## Commits
+
+Start each commit subject with `<scope>: `, using the directory, app, or component the change primarily affects. Use `git:` for changes under `git/`, `agents:` for shared agent changes, and `claude:` for Claude-specific changes such as merge settings.
+
 ## dot
 
 Use the Go binary built from `cmd/dot` as the entry point. Keep it compatible with macOS. For command behavior, read the cobra command definitions in `internal/cli`.
