@@ -29,6 +29,11 @@ if [ -e /opt/homebrew/bin/zoxide ]; then
     elif [ -n "${BASH_VERSION:-}" ]; then eval "$(/opt/homebrew/bin/zoxide init bash)"; fi
 fi
 
+if command -v wt >/dev/null 2>&1; then
+    if [ -n "${ZSH_VERSION:-}" ]; then eval "$(command wt config shell init zsh)"
+    elif [ -n "${BASH_VERSION:-}" ]; then eval "$(command wt config shell init bash)"; fi
+fi
+
 ## Aliases
 #
 alias k="kubectl"

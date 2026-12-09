@@ -72,6 +72,7 @@ func TestLinkCreatesDotfileSymlinks(t *testing.T) {
 		{".zshrc", "sh/.shrc"},
 		{".config/fish/config.fish", "sh/config.fish"},
 		{".config/fish/fish_plugins", "sh/fish_plugins"},
+		{"Library/Application Support/nushell/config.nu", "sh/config.nu"},
 		{".config/ghostty/config", "ghostty/config"},
 		{".config/git/config", "git/config"},
 		{".config/git/gitignore", "git/gitignore"},

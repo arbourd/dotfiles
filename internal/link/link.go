@@ -16,7 +16,7 @@ var CleanDirs = []string{
 	"", ".config/fish", ".config/fish/completions", ".config/fish/functions",
 	".config/ghostty", ".config/git", ".config/nvim", ".config/zed", ".gnupg", ".local/bin",
 	".local/share/bash-completion/completions", ".ssh", ".vim", ".zsh/completions",
-	"Library/Application Support/lazygit",
+	"Library/Application Support/lazygit", "Library/Application Support/nushell",
 }
 
 // CleanAgentDirs are home-relative directories scanned for stale agent links.
@@ -60,6 +60,8 @@ var dotfileStepsA = []step{
 	ln("sh/.shrc", ".zshrc"),
 	ln("sh/config.fish", ".config/fish/config.fish"),
 	ln("sh/fish_plugins", ".config/fish/fish_plugins"),
+	mk("Library/Application Support/nushell/", 0),
+	ln("sh/config.nu", "Library/Application Support/nushell/config.nu"),
 	mk(".config/fish/functions/", 0),
 }
 
