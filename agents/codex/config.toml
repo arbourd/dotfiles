@@ -42,6 +42,11 @@ source_type = "git"
 source = "https://github.com/mattpocock/skills.git"
 ref = "v1.3.2"
 
+[marketplaces.simple-english]
+source_type = "git"
+source = "https://github.com/AminBlg/SimpleEnglish.git"
+ref = "v2.1.2"
+
 [plugins."agent-skills@agent-skills"]
 enabled = true
 
@@ -49,4 +54,7 @@ enabled = true
 enabled = true
 
 [plugins."mattpocock-skills@mattpocock"]
+enabled = true
+
+[plugins."simple-english@simple-english"]
 enabled = true
