@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"runtime/debug"
 	"slices"
 
 	"github.com/spf13/cobra"
@@ -28,12 +27,12 @@ func usageErrorf(format string, a ...any) error {
 }
 
 // Main runs dot with args and returns its exit code.
-func Main(ctx context.Context, e *env.Env, version string, args []string) int {
-	return run(ctx, e, version, DefaultTargets(), args)
+func Main(ctx context.Context, e *env.Env, version, commit string, args []string) int {
+	return run(ctx, e, version, commit, DefaultTargets(), args)
 }
 
-func run(ctx context.Context, e *env.Env, version string, ts Targets, args []string) int {
-	a := &app{env: e, version: version, targets: ts}
+func run(ctx context.Context, e *env.Env, version, commit string, ts Targets, args []string) int {
+	a := &app{env: e, version: version, commit: commit, targets: ts}
 	root := a.root()
 	if args == nil {
 		// cobra reads os.Args[1:] for nil args, which breaks test binaries.
@@ -69,6 +68,7 @@ func run(ctx context.Context, e *env.Env, version string, ts Targets, args []str
 type app struct {
 	env     *env.Env
 	version string
+	commit  string
 	targets Targets
 	verbose bool
 	// helpErr is set when --help names an unknown command; cobra's help func cannot return it.
@@ -156,9 +156,9 @@ func (a *app) root() *cobra.Command {
 			Short: "prints the dot version and the build commit SHA",
 			Args:  noArgs,
 			Run: func(_ *cobra.Command, _ []string) {
-				sha := revision()
+				sha := a.commit
 				if sha != "unknown" {
-					sha = ui.New(a.env, "", a.verbose).Hyperlink("https://github.com/arbourd/dotfiles/commit/"+sha, sha)
+					sha = ui.New(a.env, "", a.verbose).Hyperlink("https://github.com/arbourd/dotfiles/commit/"+a.commit, a.commit[:min(7, len(a.commit))])
 				}
 				fmt.Fprintf(a.env.Stdout, "dot %s (%s)\n", a.version, sha)
 			},
@@ -184,18 +184,6 @@ func (a *app) applyCommand() *cobra.Command {
 	}
 	cmd.Flags().BoolVar(&force, "force", false, "overwrites conflicting files")
 	return cmd
-}
-
-// revision returns the commit dot was built from, or "unknown" without VCS build info.
-func revision() string {
-	if info, ok := debug.ReadBuildInfo(); ok {
-		for _, s := range info.Settings {
-			if s.Key == "vcs.revision" {
-				return s.Value
-			}
-		}
-	}
-	return "unknown"
 }
 
 func noArgs(cmd *cobra.Command, args []string) error {

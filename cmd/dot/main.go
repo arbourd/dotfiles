@@ -10,12 +10,15 @@ import (
 	"github.com/arbourd/dotfiles/internal/env"
 )
 
-// version is set at build time with -ldflags "-X main.version=...".
-var version = "dev"
+// version and commit are set at build time with -ldflags "-X main.version=... -X main.commit=...".
+var (
+	version = "dev"
+	commit  = "unknown"
+)
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	code := cli.Main(ctx, env.FromOS(), version, os.Args[1:])
+	code := cli.Main(ctx, env.FromOS(), version, commit, os.Args[1:])
 	stop()
 	os.Exit(code)
 }

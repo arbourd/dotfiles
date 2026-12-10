@@ -46,7 +46,7 @@ func runDot(t *testing.T, r *recorder, args ...string) (int, *envtest.Env) {
 		Install: r.targets("install", "brew", "defaults", "fisher", "vim"),
 		Merge:   r.targets("merge", "claude", "codex", "rex"),
 	}
-	return run(context.Background(), e.Env, "1.2.3", ts, args), e
+	return run(context.Background(), e.Env, "1.2.3", "abc123", ts, args), e
 }
 
 func TestStepOrder(t *testing.T) {
@@ -181,7 +181,7 @@ func TestSourceCommandsReportMissingDotDir(t *testing.T) {
 		r := &recorder{}
 		e := envtest.New(t)
 		e.DotDir = e.Home + "/missing"
-		code := run(context.Background(), e.Env, "1.2.3", Targets{Install: r.targets("install", "brew"), Merge: r.targets("merge", "rex")}, []string{cmd})
+		code := run(context.Background(), e.Env, "1.2.3", "abc123", Targets{Install: r.targets("install", "brew"), Merge: r.targets("merge", "rex")}, []string{cmd})
 		if code != 1 || !strings.Contains(e.ErrOut.String(), "DOT_DIR "+e.DotDir+" not found") {
 			t.Errorf("%s: exit %d, stderr %q", cmd, code, e.ErrOut)
 		}

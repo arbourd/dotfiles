@@ -29,7 +29,7 @@ func TestMergePreview(t *testing.T) {
 	}
 	e.Fake.Succeed("claude")
 	e.Fake.Succeed("codex")
-	if code := Main(context.Background(), e.Env, "", []string{"merge", "claude", "codex", "--dry-run"}); code != 0 {
+	if code := Main(context.Background(), e.Env, "", "", []string{"merge", "claude", "codex", "--dry-run"}); code != 0 {
 		t.Fatalf("exit %d: %s", code, e.ErrOut)
 	}
 	var files []struct {
@@ -60,7 +60,7 @@ func TestMergePreview(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.Out.Reset()
-	if code := Main(context.Background(), e.Env, "", []string{"merge", "claude", "codex", "--dry-run"}); code != 1 || e.Out.Len() != 0 || !strings.Contains(e.ErrOut.String(), "decode ") {
+	if code := Main(context.Background(), e.Env, "", "", []string{"merge", "claude", "codex", "--dry-run"}); code != 1 || e.Out.Len() != 0 || !strings.Contains(e.ErrOut.String(), "decode ") {
 		t.Fatalf("exit %d, stdout=%q stderr=%q", code, e.Out, e.ErrOut)
 	}
 }
@@ -76,7 +76,7 @@ func TestMergePreviewRequiresSafeArguments(t *testing.T) {
 	} {
 		e := envtest.New(t)
 		args := append([]string{"merge"}, tt.args...)
-		code := Main(context.Background(), e.Env, "", args)
+		code := Main(context.Background(), e.Env, "", "", args)
 		if code != 1 || !strings.Contains(e.ErrOut.String(), tt.want) || e.Out.Len() != 0 || len(e.Fake.Calls()) != 0 {
 			t.Errorf("%v: exit %d, stdout=%q stderr=%q calls=%v", args, code, e.Out, e.ErrOut, e.Fake.Lines())
 		}
