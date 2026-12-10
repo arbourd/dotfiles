@@ -85,6 +85,11 @@ inoremap <Esc>b <C-Left>
 inoremap <Esc>f <C-Right>
 inoremap <Esc>[1;3D <C-Left>
 inoremap <Esc>[1;3C <C-Right>
+" Same keys decoded as Meta; unmapped, Vim inserts â/æ
+inoremap <M-b> <C-Left>
+inoremap <M-f> <C-Right>
+inoremap <M-Left> <C-Left>
+inoremap <M-Right> <C-Right>
 inoremap <Esc>[1~ <Home>
 inoremap <Esc>[4~ <End>
 " Keep <Esc> snappy despite the ESC-prefixed mappings above
