@@ -29,6 +29,10 @@ func linkAgents(u *ui.UI) error {
 	}
 
 	for _, d := range skillDirs {
+		// mkdir through a broken alias into an old repo layout would recreate that dir in the repo.
+		if _, err := paths.RemoveStaleLink(u, home(d), u.Dir+"/"); err != nil {
+			return err
+		}
 		if err := paths.Ensure(dir(d), 0); err != nil {
 			return err
 		}

@@ -7,13 +7,6 @@
   "customManagers": [
     {
       "customType": "regex",
-      "managerFilePatterns": ["dot"],
-      "matchStrings": [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\w+=(?<currentValue>\\S+)"
-      ]
-    },
-    {
-      "customType": "regex",
       "managerFilePatterns": ["internal/install/pins.go"],
       "matchStrings": [
         "// renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nconst \\w+ = \"(?<currentValue>[^\"]+)\"\\nconst \\w+ = \"(?<currentDigest>(?:[0-9a-f]{40}|[0-9a-f]{64}))\""
@@ -29,14 +22,14 @@
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["sh/fish_plugins"],
+      "managerFilePatterns": ["config/sh/fish_plugins"],
       "matchStrings": ["jorgebucaran/fisher@(?<currentValue>\\S+)"],
       "datasourceTemplate": "github-tags",
       "depNameTemplate": "jorgebucaran/fisher"
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["skills/vendor.json"],
+      "managerFilePatterns": ["scripts/vendor-skills.json"],
       "matchStrings": [
         "\"source\": \"github\\.com/(?<depName>[^/\"]+/[^/\"]+)/[^@\"]+@(?<currentDigest>(?:[0-9a-f]{40}|[0-9a-f]{64}))\",\\s*\"version\": \"(?<currentValue>[^\"]+)\""
       ],
@@ -44,7 +37,7 @@
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["skills/vendor.json"],
+      "managerFilePatterns": ["scripts/vendor-skills.json"],
       "matchStrings": [
         "\"source\": \"github\\.com/(?<depName>[^/\"]+/[^/\"]+)/[^@\"]+@(?<currentDigest>(?:[0-9a-f]{40}|[0-9a-f]{64}))\"\\s*\\}"
       ],
@@ -55,7 +48,7 @@
     {
       "customType": "regex",
       "description": "Homebrew install script pinned to a commit",
-      "managerFilePatterns": ["dot", "install.sh", "internal/install/pins.go"],
+      "managerFilePatterns": ["install.sh", "internal/install/pins.go"],
       "matchStrings": ["Homebrew/install/(?<currentDigest>(?:[0-9a-f]{40}|[0-9a-f]{64}))/install\\.sh"],
       "depNameTemplate": "Homebrew/install",
       "packageNameTemplate": "https://github.com/Homebrew/install",
@@ -64,14 +57,14 @@
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["agents/claude/settings.jsonc"],
+      "managerFilePatterns": ["config/agents/claude/settings.jsonc"],
       "matchStrings": ["\"repo\": \"(?<depName>[^\"]+)\",\\s*\"ref\": \"(?<currentValue>[^\".]+\\.[^\"]+)\""],
       "datasourceTemplate": "github-tags"
     },
     {
       "customType": "regex",
       "description": "Claude marketplaces without releases, pinned to a commit",
-      "managerFilePatterns": ["agents/claude/settings.jsonc"],
+      "managerFilePatterns": ["config/agents/claude/settings.jsonc"],
       "matchStrings": ["\"repo\": \"(?<depName>[^\"]+)\",\\s*\"ref\": \"(?<currentDigest>(?:[0-9a-f]{40}|[0-9a-f]{64}))\""],
       "packageNameTemplate": "https://github.com/{{{depName}}}",
       "currentValueTemplate": "main",
@@ -79,7 +72,7 @@
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["agents/codex/config.toml"],
+      "managerFilePatterns": ["config/agents/codex/config.toml"],
       "matchStrings": ["source = \"https://github\\.com/(?<depName>[^\"]+)\\.git\"\\s*ref = \"(?<currentValue>[^\"]+)\""],
       "datasourceTemplate": "github-tags"
     }
@@ -92,7 +85,7 @@
       "updateNotScheduled": false
     },
     {
-      "matchFileNames": ["agents/claude/settings.jsonc", "agents/codex/config.toml"],
+      "matchFileNames": ["config/agents/claude/settings.jsonc", "config/agents/codex/config.toml"],
       "description": "git-refs SHA pins have no release timestamp, so don't let the age gate block them",
       "minimumReleaseAge": "7 days",
       "minimumReleaseAgeBehaviour": "timestamp-optional",
@@ -123,13 +116,13 @@
     },
     {
       "matchManagers": ["custom.regex"],
-      "matchFileNames": ["skills/vendor.json"],
+      "matchFileNames": ["scripts/vendor-skills.json"],
       "groupName": "vendored skills",
       "automerge": false
     },
     {
       "description": "Update skills by version only, not digest",
-      "matchFileNames": ["skills/vendor.json"],
+      "matchFileNames": ["scripts/vendor-skills.json"],
       "matchUpdateTypes": ["digest"],
       "enabled": false
     }

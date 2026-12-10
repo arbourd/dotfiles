@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # codex-settings-audit
 
-Compare `agents/codex/config.toml` with `~/.codex/config.toml` and the installed release defaults.
+Compare `config/agents/codex/config.toml` with `~/.codex/config.toml` and the installed release defaults.
 
 ## Rules
 

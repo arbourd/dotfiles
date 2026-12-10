@@ -10,7 +10,7 @@ def jsonc-query [file: string, expr: string]: nothing -> string {
 
 @test
 def "repo claude settings.jsonc has no hooks key" [] {
-    assert equal (jsonc-query $"($DOTFILES)/agents/claude/settings.jsonc" "json_type(j, '$.hooks') IS NULL") "1"
+    assert equal (jsonc-query $"($DOTFILES)/config/agents/claude/settings.jsonc" "json_type(j, '$.hooks') IS NULL") "1"
 }
 
 @test
@@ -20,12 +20,12 @@ def ".claude/skills links to the repo skills" [] {
 
 @test
 def "vendored skills are pinned and present in skills" [] {
-    let skills = open $"($DOTFILES)/skills/vendor.json" | get skills
+    let skills = open $"($DOTFILES)/scripts/vendor-skills.json" | get skills
     # A commit pin is immutable; a branch or tag in its place would drift silently.
     let unpinned = $skills | values | get source | where not ($it =~ '@(?:[0-9a-f]{40}|[0-9a-f]{64})$')
     assert equal $unpinned []
 
     for name in ($skills | columns) {
-        assert ($"($DOTFILES)/skills/($name)/SKILL.md" | path exists) $"($name) not vendored"
+        assert ($"($DOTFILES)/config/skills/($name)/SKILL.md" | path exists) $"($name) not vendored"
     }
 }

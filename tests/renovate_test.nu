@@ -4,7 +4,7 @@ use std/testing *
 const DOTFILES = (path self | path dirname | path dirname)
 
 @test
-def "renovate managers for internal/install/pins.go match every pin, and sh/fish_plugins pins the same Fisher" [] {
+def "renovate managers for internal/install/pins.go match every pin, and config/sh/fish_plugins pins the same Fisher" [] {
     # Nushell regexes lack named groups, so use JavaScript as Renovate does.
     let r = ^bun -e r#'
         const fs = require("fs");
@@ -36,7 +36,7 @@ def "renovate managers for internal/install/pins.go match every pin, and sh/fish
     assert equal ($fisher | first | get currentValue) $fv
     assert equal ($fisher | first | get currentDigest) $fc
     assert equal ($fisher | first | get datasource) "github-tags"
-    assert str contains (open --raw $"($DOTFILES)/sh/fish_plugins") $"jorgebucaran/fisher@($fv)\n"
+    assert str contains (open --raw $"($DOTFILES)/config/sh/fish_plugins") $"jorgebucaran/fisher@($fv)\n"
 
     let brew_commit = $pins | parse --regex 'var BrewInstallURL = "https://raw\.githubusercontent\.com/Homebrew/install/(?<c>[0-9a-f]{40})/install\.sh"' | get c
     let brew = $found | where {|g| $g.depName? == null }
@@ -46,7 +46,7 @@ def "renovate managers for internal/install/pins.go match every pin, and sh/fish
 
 @test
 def "renovate managers for ci.yml and agent marketplaces match every pin" [] {
-    let files = ['.github/workflows/ci.yml' 'agents/claude/settings.jsonc' 'agents/codex/config.toml']
+    let files = ['.github/workflows/ci.yml' 'config/agents/claude/settings.jsonc' 'config/agents/codex/config.toml']
     let r = do {
         cd $DOTFILES
         ^bun -e r#'
@@ -66,10 +66,10 @@ def "renovate managers for ci.yml and agent marketplaces match every pin" [] {
 
     let ci = open --raw $"($DOTFILES)/.github/workflows/ci.yml"
         | parse --regex 'depName=(?<dep>goreleaser/goreleaser)\n\s*version: (?<v>\S+)' | each { $"($in.dep)@($in.v)" }
-    let claude = ^sqlite3 ':memory:' $"SELECT json\(CAST\(readfile\('($DOTFILES)/agents/claude/settings.jsonc'\) AS TEXT\)\)"
+    let claude = ^sqlite3 ':memory:' $"SELECT json\(CAST\(readfile\('($DOTFILES)/config/agents/claude/settings.jsonc'\) AS TEXT\)\)"
         | from json | get extraKnownMarketplaces | values | each { $"($in.source.repo)@($in.source.ref)" }
     # A source that is not a GitHub .git URL stays unchanged and fails the comparison.
-    let codex = open $"($DOTFILES)/agents/codex/config.toml" | get marketplaces | values
+    let codex = open $"($DOTFILES)/config/agents/codex/config.toml" | get marketplaces | values
         | each { $"($in.source | str replace -r '^https://github\.com/(.+)\.git$' '$1')@($in.ref)" }
     assert equal ($ci | length) 2
     assert equal ($r.stdout | from json) ($ci | append $claude | append $codex | sort)

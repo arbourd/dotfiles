@@ -1,9 +1,9 @@
 #!/usr/bin/env nu
-# Compares rex/defaults.sh with the live com.superlogical.rex preferences.
+# Compares config/rex/defaults.sh with the live com.superlogical.rex preferences.
 # Usage: nu .agents/skills/rex-settings-audit/scripts/compare.nu (read-only).
 
 const DOMAIN = 'com.superlogical.rex'
-const REPO_PATH = path self | path dirname | path join '../../../../rex/defaults.sh' | path expand
+const REPO_PATH = path self | path dirname | path join '../../../../config/rex/defaults.sh' | path expand
 
 # Ignore keys that Rex, AppKit, or Sparkle write themselves.
 const LOCAL_KEYS = [
@@ -95,7 +95,7 @@ def preview [value: any]: nothing -> string {
 }
 
 def main [
-    --repo: path # defaults script to compare (default: rex/defaults.sh)
+    --repo: path # defaults script to compare (default: config/rex/defaults.sh)
     --plist: path # plist XML to read instead of `defaults export`
 ] {
     let repo_file = $repo | default $REPO_PATH
@@ -103,7 +103,7 @@ def main [
     let ours = repo-settings $repo_file
     let live = live-settings $plist
 
-    print '# Unapplied: in rex/defaults.sh, not yet in the live domain'
+    print '# Unapplied: in config/rex/defaults.sh, not yet in the live domain'
     for setting in $ours {
         let live_value = $live | get -o $setting.key
         if $live_value == $setting.value { continue }
@@ -111,7 +111,7 @@ def main [
         print $"($setting.key) ours=(preview $setting.value) live=($live_preview)"
     }
 
-    print "\n# Live drift: set in the live domain, not in rex/defaults.sh"
+    print "\n# Live drift: set in the live domain, not in config/rex/defaults.sh"
     for key in ($live | columns | sort) {
         if (is-local $key) or ($key in $ours.key) { continue }
         print $"($key) live=(preview ($live | get $key))"

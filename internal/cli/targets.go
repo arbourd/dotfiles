@@ -38,8 +38,8 @@ func DefaultTargets() Targets {
 			{"vim", "installs vim and neovim plugins (neovim when installed)", install.Vim, nil},
 		},
 		Merge: []Target{
-			{"claude", "merges agents/claude/settings.jsonc into ~/.claude/settings.json and config.jsonc into ~/.claude.json, then updates marketplaces", merge.Claude, merge.PreviewClaude},
-			{"codex", "merges agents/codex/config.toml into ~/.codex/config.toml", merge.Codex, merge.PreviewCodex},
+			{"claude", "merges config/agents/claude/settings.jsonc into ~/.claude/settings.json and config.jsonc into ~/.claude.json, then updates marketplaces", merge.Claude, merge.PreviewClaude},
+			{"codex", "merges config/agents/codex/config.toml into ~/.codex/config.toml", merge.Codex, merge.PreviewCodex},
 			{"rex", "writes pinned Rex.app preferences with defaults write", merge.Rex, nil},
 		},
 	}

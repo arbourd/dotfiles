@@ -72,7 +72,7 @@ func TestBrewBundlesWithoutLockfile(t *testing.T) {
 	if err := Brew(context.Background(), u); err != nil {
 		t.Fatal(err)
 	}
-	want := "brew bundle --file " + u.Dir + "/Brewfile"
+	want := "brew bundle --file " + u.Dir + "/config/homebrew/Brewfile"
 	if lines := e.Fake.Lines(); !slices.Equal(lines, []string{want}) {
 		t.Fatalf("lines = %q", lines)
 	}
@@ -92,7 +92,7 @@ func TestBrewInstallsWhenMissing(t *testing.T) {
 	if err := Brew(context.Background(), u); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"/bin/bash -c echo installer", "brew bundle --file " + u.Dir + "/Brewfile"}
+	want := []string{"/bin/bash -c echo installer", "brew bundle --file " + u.Dir + "/config/homebrew/Brewfile"}
 	if lines := e.Fake.Lines(); !slices.Equal(lines, want) {
 		t.Fatalf("lines = %q", lines)
 	}
@@ -116,7 +116,7 @@ func TestBrewFallsBackToInstallPath(t *testing.T) {
 	if err := Brew(context.Background(), u); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"/bin/bash -c echo installer", fallback + " bundle --file " + u.Dir + "/Brewfile"}
+	want := []string{"/bin/bash -c echo installer", fallback + " bundle --file " + u.Dir + "/config/homebrew/Brewfile"}
 	if lines := e.Fake.Lines(); !slices.Equal(lines, want) {
 		t.Fatalf("lines = %q, want %q", lines, want)
 	}
@@ -145,11 +145,11 @@ func TestBrewFailsWhenInstalledBrewIsMissing(t *testing.T) {
 func TestDefaults(t *testing.T) {
 	t.Parallel()
 	u, e := newUI(t, false)
-	e.Fake.Succeed(u.Dir + "/macos/defaults.sh")
+	e.Fake.Succeed(u.Dir + "/config/macos/defaults.sh")
 	if err := Defaults(context.Background(), u); err != nil {
 		t.Fatal(err)
 	}
-	if lines := e.Fake.Lines(); !slices.Equal(lines, []string{u.Dir + "/macos/defaults.sh"}) {
+	if lines := e.Fake.Lines(); !slices.Equal(lines, []string{u.Dir + "/config/macos/defaults.sh"}) {
 		t.Fatalf("lines = %q", lines)
 	}
 }
@@ -158,7 +158,7 @@ func TestFisherRestoresPluginsFromDotfilesRepo(t *testing.T) {
 	testFisherFishPlugins(t, true)
 }
 
-// A full dev clone may hold uncommitted edits, so Fisher must leave sh/fish_plugins alone.
+// A full dev clone may hold uncommitted edits, so Fisher must leave config/sh/fish_plugins alone.
 func TestFisherKeepsFishPluginsEditsInFullClone(t *testing.T) {
 	testFisherFishPlugins(t, false)
 }
@@ -170,7 +170,7 @@ func testFisherFishPlugins(t *testing.T, sparse bool) {
 	}
 	u, e := newUI(t, false)
 	repo := u.Dir
-	write(t, filepath.Join(repo, "sh", "fish_plugins"), "jorgebucaran/fisher@1.2.3\n")
+	write(t, filepath.Join(repo, "config", "sh", "fish_plugins"), "jorgebucaran/fisher@1.2.3\n")
 	git := func(args ...string) {
 		t.Helper()
 		args = append([]string{"-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"}, args...)
@@ -179,12 +179,12 @@ func testFisherFishPlugins(t *testing.T, sparse bool) {
 		}
 	}
 	git("init", "-q")
-	git("add", "sh/fish_plugins")
+	git("add", "config/sh/fish_plugins")
 	git("commit", "-q", "-m", "init")
 	if sparse {
 		git("config", "core.sparseCheckout", "true")
 	}
-	write(t, filepath.Join(repo, "sh", "fish_plugins"), "modified\n")
+	write(t, filepath.Join(repo, "config", "sh", "fish_plugins"), "modified\n")
 
 	write(t, filepath.Join(e.Home, ".config", "fish", "fish_plugins"), "")
 	var path string
@@ -202,11 +202,11 @@ func testFisherFishPlugins(t *testing.T, sparse bool) {
 	if err := Fisher(context.Background(), u); err != nil {
 		t.Fatal(err)
 	}
-	got, _ := os.ReadFile(filepath.Join(repo, "sh", "fish_plugins"))
+	got, _ := os.ReadFile(filepath.Join(repo, "config", "sh", "fish_plugins"))
 	wantFile, wantLines := "modified\n", []string{"git -C " + repo + " config --bool --get core.sparseCheckout"}
 	if sparse {
 		wantFile = "jorgebucaran/fisher@1.2.3\n"
-		wantLines = append(wantLines, "git -C "+repo+" checkout sh/fish_plugins")
+		wantLines = append(wantLines, "git -C "+repo+" checkout config/sh/fish_plugins")
 	}
 	if string(got) != wantFile {
 		t.Fatalf("fish_plugins = %q, want %q", got, wantFile)
@@ -230,7 +230,7 @@ func TestFisherInstallsFishWhenMissing(t *testing.T) {
 	serve(t, &FisherBaseURL, fisherScript)
 	u, e := newUI(t, false)
 	write(t, filepath.Join(e.Home, ".config", "fish", "fish_plugins"), "")
-	write(t, filepath.Join(u.Dir, "sh", "fish_plugins"), "jorgebucaran/fisher@9.9.9\n")
+	write(t, filepath.Join(u.Dir, "config", "sh", "fish_plugins"), "jorgebucaran/fisher@9.9.9\n")
 	for _, c := range []string{"curl", "git"} {
 		e.Fake.Succeed(c)
 	}
@@ -249,7 +249,7 @@ func TestFisherDownloadFailureSkipsFish(t *testing.T) {
 	serveFunc(t, &FisherBaseURL, func(w http.ResponseWriter, _ *http.Request) { http.NotFound(w, nil) })
 	u, e := newUI(t, false)
 	write(t, filepath.Join(e.Home, ".config", "fish", "fish_plugins"), "")
-	write(t, filepath.Join(u.Dir, "sh", "fish_plugins"), "jorgebucaran/fisher@9.9.9\n")
+	write(t, filepath.Join(u.Dir, "config", "sh", "fish_plugins"), "jorgebucaran/fisher@9.9.9\n")
 	for _, c := range []string{"brew", "curl", "git", "fish"} {
 		e.Fake.Succeed(c)
 	}

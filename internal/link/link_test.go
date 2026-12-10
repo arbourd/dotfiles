@@ -67,26 +67,26 @@ func TestLinkCreatesDotfileSymlinks(t *testing.T) {
 	h := e.Home
 
 	links := [][2]string{
-		{".bash_profile", "sh/.shrc"},
-		{".bashrc", "sh/.shrc"},
-		{".zshrc", "sh/.shrc"},
-		{".config/fish/config.fish", "sh/config.fish"},
-		{".config/fish/fish_plugins", "sh/fish_plugins"},
-		{"Library/Application Support/nushell/config.nu", "sh/config.nu"},
-		{".config/ghostty/config", "ghostty/config"},
-		{".config/git/config", "git/config"},
-		{".config/git/gitignore", "git/gitignore"},
-		{"Library/Application Support/lazygit/config.yml", "lazygit/config.yml"},
-		{".gnupg/gpg-agent.conf", "gpg/gpg-agent.conf"},
-		{".ssh/config", "ssh/config"},
-		{".config/nvim/init.lua", "nvim/init.lua"},
-		{".vim/vimrc", "vim/vimrc"},
-		{".config/zed/settings.json", "zed/settings.json"},
+		{".bash_profile", "config/sh/.shrc"},
+		{".bashrc", "config/sh/.shrc"},
+		{".zshrc", "config/sh/.shrc"},
+		{".config/fish/config.fish", "config/sh/config.fish"},
+		{".config/fish/fish_plugins", "config/sh/fish_plugins"},
+		{"Library/Application Support/nushell/config.nu", "config/sh/config.nu"},
+		{".config/ghostty/config", "config/ghostty/config"},
+		{".config/git/config", "config/git/config"},
+		{".config/git/gitignore", "config/git/gitignore"},
+		{"Library/Application Support/lazygit/config.yml", "config/lazygit/config.yml"},
+		{".gnupg/gpg-agent.conf", "config/gpg/gpg-agent.conf"},
+		{".ssh/config", "config/ssh/config"},
+		{".config/nvim/init.lua", "config/nvim/init.lua"},
+		{".vim/vimrc", "config/vim/vimrc"},
+		{".config/zed/settings.json", "config/zed/settings.json"},
 	}
 	for _, l := range links {
 		assertLink(t, filepath.Join(h, l[0]), filepath.Join(d, l[1]))
 	}
-	fns, _ := filepath.Glob(filepath.Join(d, "sh/functions/*.fish"))
+	fns, _ := filepath.Glob(filepath.Join(d, "config/sh/functions/*.fish"))
 	for _, fn := range fns {
 		assertLink(t, filepath.Join(h, ".config/fish/functions", filepath.Base(fn)), fn)
 	}
@@ -119,10 +119,10 @@ func TestLinkIsIdempotentAndPreservesPrivateFiles(t *testing.T) {
 	}
 	runLink(t, u)
 
-	assertLink(t, filepath.Join(h, ".zshrc"), filepath.Join(d, "sh/.shrc"))
-	assertLink(t, filepath.Join(h, ".claude/AGENTS.md"), filepath.Join(d, "agents/AGENTS.md"))
-	if _, err := os.Stat(filepath.Join(d, "agents/claude/CLAUDE.md")); err == nil {
-		assertLink(t, filepath.Join(h, ".claude/CLAUDE.md"), filepath.Join(d, "agents/claude/CLAUDE.md"))
+	assertLink(t, filepath.Join(h, ".zshrc"), filepath.Join(d, "config/sh/.shrc"))
+	assertLink(t, filepath.Join(h, ".claude/AGENTS.md"), filepath.Join(d, "config/agents/AGENTS.md"))
+	if _, err := os.Stat(filepath.Join(d, "config/agents/claude/CLAUDE.md")); err == nil {
+		assertLink(t, filepath.Join(h, ".claude/CLAUDE.md"), filepath.Join(d, "config/agents/claude/CLAUDE.md"))
 	}
 	for _, f := range []string{".config/fish/private.fish", ".config/git/private"} {
 		b, _ := os.ReadFile(filepath.Join(h, f))
@@ -145,20 +145,53 @@ func touch(t *testing.T, p string, content string) {
 	}
 }
 
+// A whole-dir skills alias into the layout before config/ dangles after the move.
+// Linking must replace it with a real dir, not recreate skills/ inside the repo.
+func TestLinkAgentsReplacesStaleSkillsAlias(t *testing.T) {
+	t.Parallel()
+	u, e := setup(t, "")
+	h := e.Home
+	m := filepath.Join(h, "repo-mock")
+	u.Dir = m
+	touch(t, filepath.Join(m, "config/agents/AGENTS.md"), "")
+	touch(t, filepath.Join(m, "config/skills/skill-a/SKILL.md"), "")
+	touch(t, filepath.Join(m, "config/skills/skill-b/SKILL.md"), "")
+	if err := os.MkdirAll(filepath.Join(h, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(m, "skills"), filepath.Join(h, ".claude/skills")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := linkAgents(u); err != nil {
+		t.Fatal(err)
+	}
+
+	if fi, err := os.Lstat(filepath.Join(h, ".claude/skills")); err != nil || !fi.IsDir() {
+		t.Errorf("~/.claude/skills is not a real dir: %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(m, "skills")); err == nil {
+		t.Error("linking recreated skills/ inside the repo")
+	}
+	for _, s := range []string{"skill-a", "skill-b"} {
+		assertLink(t, filepath.Join(h, ".claude/skills", s), filepath.Join(m, "config", "skills", s))
+	}
+}
+
 func TestLinkAgentsCreatesSymlinksWithRenaming(t *testing.T) {
 	t.Parallel()
 	u, e := setup(t, "")
 	h := e.Home
 	m := filepath.Join(h, "repo-mock")
 	u.Dir = m
-	a := filepath.Join(m, "agents")
+	a := filepath.Join(m, "config", "agents")
 	for _, f := range []string{"AGENTS.md", "claude/CLAUDE.md", "claude/statusline.nu", "codex/config.toml"} {
 		touch(t, filepath.Join(a, f), "")
 	}
-	for _, f := range []string{"skills/skill-a/SKILL.md", "skills/skill-b/SKILL.md"} {
+	for _, f := range []string{"config/skills/skill-a/SKILL.md", "config/skills/skill-b/SKILL.md"} {
 		touch(t, filepath.Join(m, f), "")
 	}
-	skipped := []string{"agents/claude/.DS_Store", "skills/README.md", "skills/.hidden/SKILL.md"}
+	skipped := []string{"config/agents/claude/.DS_Store", "config/skills/README.md", "config/skills/.hidden/SKILL.md"}
 	for _, f := range skipped {
 		touch(t, filepath.Join(m, f), "")
 	}
@@ -177,8 +210,8 @@ func TestLinkAgentsCreatesSymlinksWithRenaming(t *testing.T) {
 		}
 	}
 	for _, s := range []string{"skill-a", "skill-b"} {
-		assertLink(t, filepath.Join(h, ".claude/skills", s), filepath.Join(m, "skills", s))
-		assertLink(t, filepath.Join(h, ".agents/skills", s), filepath.Join(m, "skills", s))
+		assertLink(t, filepath.Join(h, ".claude/skills", s), filepath.Join(m, "config", "skills", s))
+		assertLink(t, filepath.Join(h, ".agents/skills", s), filepath.Join(m, "config", "skills", s))
 	}
 	for _, f := range []string{".claude/AGENTS.md", ".gemini/GEMINI.md", ".codex/AGENTS.md", ".pi/agent/AGENTS.md"} {
 		assertLink(t, filepath.Join(h, f), filepath.Join(a, "AGENTS.md"))
@@ -224,7 +257,7 @@ func TestCleanCoversEveryLinkedDirectory(t *testing.T) {
 			rel = ""
 		}
 		lists := CleanDirs
-		if strings.HasPrefix(target, filepath.Join(d, "agents")+"/") {
+		if strings.HasPrefix(target, filepath.Join(d, "config", "agents")+"/") {
 			lists = CleanAgentDirs
 		}
 		if !slices.Contains(lists, rel) {
@@ -280,11 +313,11 @@ func TestLinkRemovesStaleLinks(t *testing.T) {
 	h := e.Home
 	m := filepath.Join(h, "repo-mock")
 	u.Dir = m
-	touch(t, filepath.Join(m, "sh/.shrc"), "")
-	touch(t, filepath.Join(m, "agents/AGENTS.md"), "")
+	touch(t, filepath.Join(m, "config/sh/.shrc"), "")
+	touch(t, filepath.Join(m, "config/agents/AGENTS.md"), "")
 	stale := map[string]string{
-		".ssh/stale":         filepath.Join(m, "ssh/gone"),
-		".claude/skills/old": filepath.Join(m, "skills/gone"),
+		".ssh/stale":         filepath.Join(m, "config/ssh/gone"),
+		".claude/skills/old": filepath.Join(m, "config/skills/gone"),
 	}
 	for rel, target := range stale {
 		p := filepath.Join(h, rel)
@@ -302,7 +335,7 @@ func TestLinkRemovesStaleLinks(t *testing.T) {
 			t.Errorf("stale link %s survived Link", rel)
 		}
 	}
-	assertLink(t, filepath.Join(h, ".zshrc"), filepath.Join(m, "sh/.shrc"))
+	assertLink(t, filepath.Join(h, ".zshrc"), filepath.Join(m, "config/sh/.shrc"))
 }
 
 func TestLinkDoesNotMergeSettings(t *testing.T) {
@@ -311,10 +344,10 @@ func TestLinkDoesNotMergeSettings(t *testing.T) {
 	h := e.Home
 	m := filepath.Join(h, "repo-mock")
 	u.Dir = m
-	touch(t, filepath.Join(m, "agents/claude/config.jsonc"), "{}\n")
-	touch(t, filepath.Join(m, "agents/claude/settings.jsonc"), "{\"theme\":\"dark\"}\n")
-	touch(t, filepath.Join(m, "agents/codex/config.toml"), "")
-	touch(t, filepath.Join(m, "sh/.shrc"), "")
+	touch(t, filepath.Join(m, "config/agents/claude/config.jsonc"), "{}\n")
+	touch(t, filepath.Join(m, "config/agents/claude/settings.jsonc"), "{\"theme\":\"dark\"}\n")
+	touch(t, filepath.Join(m, "config/agents/codex/config.toml"), "")
+	touch(t, filepath.Join(m, "config/sh/.shrc"), "")
 	runLink(t, u)
 
 	// dot merge owns these; linking them would let the app rewrite the repo.
@@ -440,12 +473,12 @@ func TestLinkHandlesPathsWithSpaces(t *testing.T) {
 	u, e := setup(t, "")
 	repo := filepath.Join(e.Home, "path with spaces")
 	u.Dir = repo
-	touch(t, filepath.Join(repo, "sh/.shrc"), "")
-	touch(t, filepath.Join(repo, "agents/codex/config.toml"), "")
-	touch(t, filepath.Join(repo, "agents/claude/settings.jsonc"), "{}\n")
+	touch(t, filepath.Join(repo, "config/sh/.shrc"), "")
+	touch(t, filepath.Join(repo, "config/agents/codex/config.toml"), "")
+	touch(t, filepath.Join(repo, "config/agents/claude/settings.jsonc"), "{}\n")
 	runLink(t, u)
 
-	assertLink(t, filepath.Join(e.Home, ".bash_profile"), filepath.Join(repo, "sh/.shrc"))
+	assertLink(t, filepath.Join(e.Home, ".bash_profile"), filepath.Join(repo, "config/sh/.shrc"))
 }
 
 func TestLinkRemovesStaleCompletionLinks(t *testing.T) {

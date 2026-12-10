@@ -1,13 +1,14 @@
 #!/usr/bin/env nu
-# Run vendor [name...] to copy skills from vendor.json. Omit names to copy all.
+# Run vendor-skills [name...] to copy skills from vendor-skills.json into config/skills. Omit names to copy all.
 #
 # Sources use github.com/<owner>/<repo>/<path>@<commit>.
 # If you omit the commit, the script records the repository's current HEAD commit.
 # Renovate updates the commits. Do not edit these copies by hand. The script overwrites them.
 const DIR = path self | path dirname
+const SKILLS = $DIR | path join .. config skills | path expand
 
 def main [...names: string] {
-    let manifest_path = $DIR | path join vendor.json
+    let manifest_path = $DIR | path join vendor-skills.json
     mut manifest = open $manifest_path
     let names = if ($names | is-empty) { $manifest.skills | columns | sort } else { $names }
     if ($names | is-empty) { return }
@@ -33,7 +34,7 @@ def main [...names: string] {
         } else { $source_parts.commit }
 
         let content = ^gh api $"repos/($source_parts.repo)/contents/($source_parts.file)?ref=($commit)" -H 'Accept: application/vnd.github.raw' | str trim --right --char "\n"
-        let dest = $DIR | path join $name SKILL.md
+        let dest = $SKILLS | path join $name SKILL.md
         let state = if $pinned {
             'pinned'
         } else if ($dest | path exists) and ((open --raw $dest | str trim --right --char "\n") == $content) {

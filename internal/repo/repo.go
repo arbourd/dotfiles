@@ -20,25 +20,11 @@ var CloneURL = "https://github.com/arbourd/dotfiles.git"
 
 // SparsePatterns allowlist runtime files in a managed non-cone sparse checkout.
 var SparsePatterns = []string{
-	"/Brewfile",
-	"/agents/",
-	"/ghostty/",
-	"/git/",
-	"/gpg/",
-	"/rex/",
-	"/sh/",
-	"/skills/",
-	"!/skills/vendor.json",
-	"!/skills/vendor",
-	"/ssh/",
-	"/lazygit/",
-	"/macos/",
-	"/nvim/",
-	"/vim/",
-	"/zed/",
+	"/config/",
 }
 
-// Init creates a blobless sparse checkout or pulls an existing clone without changing its sparse config.
+// Init creates a blobless sparse checkout or pulls an existing clone.
+// It reapplies the current patterns after pulling a sparse clone.
 func Init(ctx context.Context, u *ui.UI) error {
 	return initFrom(ctx, u, CloneURL, SparsePatterns)
 }
@@ -65,7 +51,10 @@ func initFrom(ctx context.Context, u *ui.UI, url string, patterns []string) erro
 		if u.Verbose {
 			args = append(args, "-v")
 		}
-		return u.SpinCmd(ctx, "pulling dotfiles", env.Cmd{Name: "git", Args: args})
+		if err := u.SpinCmd(ctx, "pulling dotfiles", env.Cmd{Name: "git", Args: args}); err != nil {
+			return err
+		}
+		return reapplySparse(ctx, u, patterns)
 	}
 
 	parent := filepath.Dir(u.Dir)

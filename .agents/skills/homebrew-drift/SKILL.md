@@ -1,12 +1,12 @@
 ---
 name: homebrew-drift
-description: Check the root Brewfile against what Homebrew has installed, for formulae and casks.
+description: Check config/homebrew/Brewfile against what Homebrew has installed, for formulae and casks.
 disable-model-invocation: true
 ---
 
 # homebrew-drift
 
-Compare the root `Brewfile` with installed formulae and casks.
+Compare `config/homebrew/Brewfile` with installed formulae and casks.
 
 ## Rules
 
@@ -24,9 +24,9 @@ Compare the root `Brewfile` with installed formulae and casks.
 
 2. Show one table per section: name, kind, suggestion, reason.
    - **Not in Brewfile:** suggest `add to Brewfile` (a tool or app the user plausibly wants on every machine) or `leave` (machine-specific, one-off, or a dependency). Look up unfamiliar names with `brew info` rather than guessing. Note `claude-code` vs `claude-code@latest`-style cases, where a different variant of a listed package is installed.
-   - **Not installed:** suggest `brew bundle install` (never installed yet) or `remove from Brewfile` (obsolete, renamed, or replaced by an installed variant).
+   - **Not installed:** suggest `brew bundle install --file config/homebrew/Brewfile` (never installed yet) or `remove from Brewfile` (obsolete, renamed, or replaced by an installed variant).
 
-3. The user decides each row. Only on approval, edit the Brewfile (keep its existing ordering and quote style). Suggest the user runs `brew bundle`; don't run it. If you edited anything, run `tests/run`, then rerun step 1.
+3. The user decides each row. Only on approval, edit the Brewfile (keep its existing ordering and quote style). Suggest the user runs `brew bundle --file config/homebrew/Brewfile`; don't run it. If you edited anything, run `tests/run`, then rerun step 1.
 
 ## Known limits
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env nu
 
-# Compare the root Brewfile with installed formulae and casks.
+# Compare config/homebrew/Brewfile with installed formulae and casks.
 
 const ROOT = path self | path dirname | path join ../../../.. | path expand
-const BREWFILE = $ROOT | path join Brewfile
+const BREWFILE = $ROOT | path join config homebrew Brewfile
 const BREW_ENV = {
     HOMEBREW_NO_AUTO_UPDATE: '1'
     HOMEBREW_NO_ENV_HINTS: '1'

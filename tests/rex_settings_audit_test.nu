@@ -60,11 +60,11 @@ def "rex-settings-audit compare.nu reports unapplied values, live drift, and mis
     let result = _compare $home $repo $dict
     assert equal $result.status 0
     assert equal $result.output ([
-        '# Unapplied: in rex/defaults.sh, not yet in the live domain'
+        '# Unapplied: in config/rex/defaults.sh, not yet in the live domain'
         'Workspace.tabsFill ours=true live=false'
         'Workspace.size ours=3 live=unset'
         ''
-        '# Live drift: set in the live domain, not in rex/defaults.sh'
+        '# Live drift: set in the live domain, not in config/rex/defaults.sh'
         'Workspace.blob live="<data, 4 base64 chars>"'
         'Workspace.width live=215.0'
         'rex.origins live=["https://e.x"]'
@@ -85,7 +85,7 @@ def "rex-settings-audit compare.nu fails with one line on an unsupported type" [
 @test
 def "rex-settings-audit compare.nu passes on the repo defaults script" [] {
     let home = $in.home
-    let repo = open --raw ($DOTFILES | path join 'rex/defaults.sh')
+    let repo = open --raw ($DOTFILES | path join 'config/rex/defaults.sh')
     let result = _compare $home $repo ''
     assert equal $result.status 0
     assert str contains $result.output ' live=unset'
