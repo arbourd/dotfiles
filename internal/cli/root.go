@@ -13,11 +13,12 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/arbourd/dotfiles/internal/apply"
 	"github.com/arbourd/dotfiles/internal/env"
-	"github.com/arbourd/dotfiles/internal/link"
 	"github.com/arbourd/dotfiles/internal/merge"
 	"github.com/arbourd/dotfiles/internal/paths"
 	"github.com/arbourd/dotfiles/internal/repo"
+	"github.com/arbourd/dotfiles/internal/source"
 	"github.com/arbourd/dotfiles/internal/ui"
 )
 
@@ -53,7 +54,7 @@ func run(ctx context.Context, e *env.Env, version string, ts Targets, args []str
 	if err == nil {
 		return 0
 	}
-	u := a.ui()
+	u := a.cloneUI()
 	_, isUsage := errors.AsType[*usageError](err)
 	if isUsage {
 		u.Err(err.Error())
@@ -78,7 +79,20 @@ type app struct {
 	helpErr error
 }
 
-func (a *app) ui() *ui.UI {
+func (a *app) ui() (*ui.UI, func(), error) {
+	if a.env.DotDir != "" {
+		if err := a.needRepo(a.cloneUI(), false); err != nil {
+			return nil, nil, err
+		}
+	}
+	dir, cleanup, err := source.Open(a.env)
+	if err != nil {
+		return nil, nil, fmt.Errorf("open dotfiles source: %w", err)
+	}
+	return ui.New(a.env, dir, a.verbose), cleanup, nil
+}
+
+func (a *app) cloneUI() *ui.UI {
 	return ui.New(a.env, paths.DotfilesPath(a.env), a.verbose)
 }
 
@@ -92,13 +106,14 @@ const (
 func (a *app) needRepo(u *ui.UI, legacy bool) error {
 	fi, err := os.Stat(u.Dir)
 	if errors.Is(err, fs.ErrNotExist) || (err == nil && !fi.IsDir()) {
+		if a.env.DotDir != "" {
+			return fmt.Errorf("DOT_DIR %s not found", u.Dir)
+		}
 		return fmt.Errorf("dotfiles not found at %s; run dot init", u.Dir)
 	}
 	if err != nil {
 		return fmt.Errorf("check dotfiles at %s: %w", u.Dir, err)
 	}
-	// An empty checkout would make link repoint every link at missing files, then
-	// delete them as stale.
 	files := []string{brewfile}
 	if legacy {
 		files = append(files, legacyBrewfile)
@@ -112,6 +127,9 @@ func (a *app) needRepo(u *ui.UI, legacy bool) error {
 			return fmt.Errorf("check dotfiles at %s: %w", u.Dir, err)
 		}
 	}
+	if a.env.DotDir != "" {
+		return fmt.Errorf("DOT_DIR %s has no Brewfile", u.Dir)
+	}
 	return fmt.Errorf("dotfiles at %s are incomplete (no Brewfile); remove it and run dot init", u.Dir)
 }
 
@@ -123,7 +141,7 @@ func (a *app) step(fn func(ctx context.Context, u *ui.UI, args []string) error) 
 
 func (a *app) stepWith(legacy bool, fn func(ctx context.Context, u *ui.UI, args []string) error) func(*cobra.Command, []string) error {
 	return func(cmd *cobra.Command, args []string) error {
-		u := a.ui()
+		u := a.cloneUI()
 		if err := a.needRepo(u, legacy); err != nil {
 			return err
 		}
@@ -181,17 +199,10 @@ func (a *app) root() *cobra.Command {
 			Short: "clones dotfiles to ~/.local/share/dotfiles as a sparse checkout",
 			Args:  noArgs,
 			RunE: func(cmd *cobra.Command, _ []string) error {
-				return repo.Init(cmd.Context(), a.ui())
+				return repo.Init(cmd.Context(), a.cloneUI())
 			},
 		},
-		&cobra.Command{
-			Use:   "link",
-			Short: "symlinks dotfiles and removes stale symlinks",
-			Args:  noArgs,
-			RunE: a.step(func(ctx context.Context, u *ui.UI, _ []string) error {
-				return link.Link(ctx, u)
-			}),
-		},
+		a.applyCommand(),
 		a.targetCommand("install", "installs all packages, or just the targets given", a.targets.Install),
 		a.targetCommand("merge", "merges settings into claude, codex and rex, or just the targets given", a.targets.Merge),
 		&cobra.Command{
@@ -207,7 +218,7 @@ func (a *app) root() *cobra.Command {
 			Short: "prints the dot version and the dotfiles commit sha",
 			Args:  noArgs,
 			RunE: func(cmd *cobra.Command, _ []string) error {
-				u := a.ui()
+				u := a.cloneUI()
 				if err := a.needRepo(u, true); err != nil {
 					return err
 				}
@@ -225,6 +236,26 @@ func (a *app) root() *cobra.Command {
 		},
 	)
 	return root
+}
+
+func (a *app) applyCommand() *cobra.Command {
+	var force bool
+	cmd := &cobra.Command{
+		Use:   "apply",
+		Short: "copies dotfiles into the home directory",
+		Args:  noArgs,
+		RunE: func(_ *cobra.Command, _ []string) error {
+			u, cleanup, err := a.ui()
+			if err != nil {
+				return err
+			}
+			defer cleanup()
+			paths.WarnLocation(u, a.env)
+			return apply.Apply(u, force)
+		},
+	}
+	cmd.Flags().BoolVar(&force, "force", false, "overwrites conflicting files")
+	return cmd
 }
 
 func noArgs(cmd *cobra.Command, args []string) error {
@@ -269,10 +300,11 @@ func (a *app) targetCommand(name, short string, ts []Target) *cobra.Command {
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			selected, _ := selectTargets(name, ts, args)
-			u := a.ui()
-			if err := a.needRepo(u, false); err != nil {
+			u, cleanup, err := a.ui()
+			if err != nil {
 				return err
 			}
+			defer cleanup()
 			if dryRun {
 				return preview(a.env.Stdout, u, selected)
 			}

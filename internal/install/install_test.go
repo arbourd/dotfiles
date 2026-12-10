@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -145,45 +144,18 @@ func TestBrewFailsWhenInstalledBrewIsMissing(t *testing.T) {
 func TestDefaults(t *testing.T) {
 	t.Parallel()
 	u, e := newUI(t, false)
-	e.Fake.Succeed(u.Dir + "/config/macos/defaults.sh")
+	e.Fake.Succeed("sh")
 	if err := Defaults(context.Background(), u); err != nil {
 		t.Fatal(err)
 	}
-	if lines := e.Fake.Lines(); !slices.Equal(lines, []string{u.Dir + "/config/macos/defaults.sh"}) {
+	if lines := e.Fake.Lines(); !slices.Equal(lines, []string{"sh " + u.Dir + "/config/macos/defaults.sh"}) {
 		t.Fatalf("lines = %q", lines)
 	}
 }
 
-func TestFisherRestoresPluginsFromDotfilesRepo(t *testing.T) {
-	testFisherFishPlugins(t, true)
-}
-
-// A full dev clone may hold uncommitted edits, so Fisher must leave config/sh/fish_plugins alone.
-func TestFisherKeepsFishPluginsEditsInFullClone(t *testing.T) {
-	testFisherFishPlugins(t, false)
-}
-
-func testFisherFishPlugins(t *testing.T, sparse bool) {
-	t.Helper()
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git not installed")
-	}
+func TestFisherKeepsSourceFishPlugins(t *testing.T) {
 	u, e := newUI(t, false)
 	repo := u.Dir
-	write(t, filepath.Join(repo, "config", "sh", "fish_plugins"), "jorgebucaran/fisher@1.2.3\n")
-	git := func(args ...string) {
-		t.Helper()
-		args = append([]string{"-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"}, args...)
-		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, out)
-		}
-	}
-	git("init", "-q")
-	git("add", "config/sh/fish_plugins")
-	git("commit", "-q", "-m", "init")
-	if sparse {
-		git("config", "core.sparseCheckout", "true")
-	}
 	write(t, filepath.Join(repo, "config", "sh", "fish_plugins"), "modified\n")
 
 	write(t, filepath.Join(e.Home, ".config", "fish", "fish_plugins"), "")
@@ -196,22 +168,15 @@ func testFisherFishPlugins(t *testing.T, sparse bool) {
 	e.Fake.Succeed("curl")
 	var stdin []byte
 	e.Fake.Handle("fish", func(c env.Cmd) error { stdin, _ = io.ReadAll(c.Stdin); return nil })
-	e.Fake.Real = map[string]bool{"git": true}
-	t.Chdir(t.TempDir())
 
 	if err := Fisher(context.Background(), u); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := os.ReadFile(filepath.Join(repo, "config", "sh", "fish_plugins"))
-	wantFile, wantLines := "modified\n", []string{"git -C " + repo + " config --bool --get core.sparseCheckout"}
-	if sparse {
-		wantFile = "jorgebucaran/fisher@1.2.3\n"
-		wantLines = append(wantLines, "git -C "+repo+" checkout config/sh/fish_plugins")
+	if want := "modified\n"; string(got) != want {
+		t.Fatalf("fish_plugins = %q, want %q", got, want)
 	}
-	if string(got) != wantFile {
-		t.Fatalf("fish_plugins = %q, want %q", got, wantFile)
-	}
-	wantLines = append(wantLines, "fish -c source - && fisher update")
+	wantLines := []string{"fish -c source - && fisher update"}
 	if lines := e.Fake.Lines(); !slices.Equal(lines, wantLines) {
 		t.Fatalf("lines = %q, want %q", lines, wantLines)
 	}
@@ -239,7 +204,7 @@ func TestFisherInstallsFishWhenMissing(t *testing.T) {
 	if err := Fisher(context.Background(), u); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"brew install fish", "git -C " + u.Dir + " config --bool --get core.sparseCheckout", "fish -c source - && fisher update"}
+	want := []string{"brew install fish", "fish -c source - && fisher update"}
 	if lines := e.Fake.Lines(); !slices.Equal(lines, want) {
 		t.Fatalf("lines = %q", lines)
 	}
@@ -272,8 +237,8 @@ func TestFisherAndVimFailBeforeLink(t *testing.T) {
 		step func(context.Context, *ui.UI) error
 		want string
 	}{
-		{"fisher", Fisher, "~/.config/fish/fish_plugins not found; run 'dot link' first"},
-		{"vim", Vim, "~/.vim/vimrc not found; run 'dot link' first"},
+		{"fisher", Fisher, "~/.config/fish/fish_plugins not found; run 'dot apply' first"},
+		{"vim", Vim, "~/.vim/vimrc not found; run 'dot apply' first"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -363,7 +328,7 @@ func TestVimNvimNeedsLink(t *testing.T) {
 	e.Fake.Succeed("nvim")
 
 	err := Vim(context.Background(), u)
-	if want := "~/.config/nvim/init.lua not found; run 'dot link' first"; err == nil || err.Error() != want {
+	if want := "~/.config/nvim/init.lua not found; run 'dot apply' first"; err == nil || err.Error() != want {
 		t.Fatalf("err = %v, want %q", err, want)
 	}
 }

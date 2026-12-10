@@ -132,8 +132,8 @@ func TestUsageErrors(t *testing.T) {
 	}{
 		"no command":      {nil, "error: command required\n"},
 		"unknown command": {[]string{"nope"}, `error: unknown command: "nope"` + "\n"},
-		"unknown flag":    {[]string{"link", "--bogus"}, "error: unknown flag: --bogus\n"},
-		"extra argument":  {[]string{"link", "x"}, `error: link takes no arguments, got "x"` + "\n"},
+		"unknown flag":    {[]string{"apply", "--bogus"}, "error: unknown flag: --bogus\n"},
+		"extra argument":  {[]string{"apply", "x"}, `error: apply takes no arguments, got "x"` + "\n"},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -184,12 +184,12 @@ func TestMergeLogsHeaderOnlyWithoutTargets(t *testing.T) {
 
 func TestRepoCommandsNeedAClone(t *testing.T) {
 	t.Parallel()
-	for _, cmd := range []string{"link", "install", "merge", "update", "version"} {
+	for _, cmd := range []string{"apply", "install", "merge", "update", "version"} {
 		r := &recorder{}
 		e := envtest.New(t)
 		e.DotDir = e.Home + "/missing"
 		code := run(context.Background(), e.Env, "1.2.3", Targets{Install: r.targets("install", "brew"), Merge: r.targets("merge", "rex")}, []string{cmd})
-		if code != 1 || !strings.Contains(e.ErrOut.String(), "run dot init") {
+		if code != 1 || !strings.Contains(e.ErrOut.String(), "DOT_DIR "+e.DotDir+" not found") {
 			t.Errorf("%s: exit %d, stderr %q", cmd, code, e.ErrOut)
 		}
 		if len(r.ran) != 0 {
@@ -198,11 +198,10 @@ func TestRepoCommandsNeedAClone(t *testing.T) {
 	}
 }
 
-// Q1: an interrupted old-style init left a .git-only clone, and link then
-// deleted every working link as stale.
+// A DOT_DIR checkout must contain the runtime files.
 func TestRepoCommandsRefuseIncompleteClone(t *testing.T) {
 	t.Parallel()
-	for _, cmd := range []string{"link", "install", "merge"} {
+	for _, cmd := range []string{"apply", "install", "merge"} {
 		r := &recorder{}
 		e := envtest.New(t)
 		e.DotDir = t.TempDir()
@@ -210,7 +209,7 @@ func TestRepoCommandsRefuseIncompleteClone(t *testing.T) {
 			t.Fatal(err)
 		}
 		code := run(context.Background(), e.Env, "1.2.3", Targets{Install: r.targets("install", "brew"), Merge: r.targets("merge", "rex")}, []string{cmd})
-		if code != 1 || !strings.Contains(e.ErrOut.String(), "incomplete (no Brewfile)") {
+		if code != 1 || !strings.Contains(e.ErrOut.String(), "DOT_DIR "+e.DotDir+" has no Brewfile") {
 			t.Errorf("%s: exit %d, stderr %q", cmd, code, e.ErrOut)
 		}
 		if len(r.ran) != 0 {
@@ -222,7 +221,7 @@ func TestRepoCommandsRefuseIncompleteClone(t *testing.T) {
 // Update must accept the root Brewfile so it can apply the new sparse patterns.
 func TestLegacyCloneAllowsOnlyUpdateAndVersion(t *testing.T) {
 	t.Parallel()
-	for cmd, allowed := range map[string]bool{"link": false, "install": false, "merge": false, "update": true, "version": true} {
+	for cmd, allowed := range map[string]bool{"apply": false, "install": false, "merge": false, "update": true, "version": true} {
 		r := &recorder{}
 		e := envtest.New(t)
 		e.Fake.Succeed("git")
@@ -231,7 +230,7 @@ func TestLegacyCloneAllowsOnlyUpdateAndVersion(t *testing.T) {
 			t.Fatal(err)
 		}
 		run(context.Background(), e.Env, "1.2.3", Targets{Install: r.targets("install", "brew"), Merge: r.targets("merge", "rex")}, []string{cmd})
-		if refused := strings.Contains(e.ErrOut.String(), "incomplete (no Brewfile)"); refused == allowed {
+		if refused := strings.Contains(e.ErrOut.String(), "no Brewfile"); refused == allowed {
 			t.Errorf("%s: refused = %v, want %v; stderr %q", cmd, refused, !allowed, e.ErrOut)
 		}
 	}
@@ -269,7 +268,7 @@ func TestRepoCommandsReportUnreadableClone(t *testing.T) {
 			r := &recorder{}
 			e := envtest.New(t)
 			e.DotDir = setup(t)
-			code := run(context.Background(), e.Env, "1.2.3", Targets{Install: r.targets("install", "brew"), Merge: r.targets("merge", "rex")}, []string{"link"})
+			code := run(context.Background(), e.Env, "1.2.3", Targets{Install: r.targets("install", "brew"), Merge: r.targets("merge", "rex")}, []string{"apply"})
 			if got := e.ErrOut.String(); code != 1 || !strings.Contains(got, "permission denied") || strings.Contains(got, "remove it") || strings.Contains(got, "run dot init") {
 				t.Errorf("exit %d, stderr %q; want the permission error without cleanup advice", code, got)
 			}

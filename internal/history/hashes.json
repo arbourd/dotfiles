@@ -1,0 +1,140 @@
+{
+  "config/Brewfile": [
+    "7ce83d2d28aeef3cf4326bbdf649f8c0f38d093c60a4f8c1843cb97adabd4d28",
+    "eb6e813e666bbb0d9945f71ce75a0a33782acb5354bff6d68f817a7778dd02ee"
+  ],
+  "config/agents/AGENTS.md": [
+    "9d77a73549962e0cfe99c3174dbb692902a563217b37fa386d8e37ea04fc6b98"
+  ],
+  "config/agents/claude/CLAUDE.md": [
+    "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49"
+  ],
+  "config/agents/claude/config.jsonc": [
+    "a1278ba0d3a785d54aa3bb0ccedda78976052199f4c01d5ddd20e1459c7c3ee9"
+  ],
+  "config/agents/claude/settings.jsonc": [
+    "df27c5a19d012f41660f38141332ff5007de6c6f82a3be1157158fe59320ec69",
+    "e2339ca8e337272bd68b3c399d56b18ce39a5389cf0394f55d70c838b17fc69a"
+  ],
+  "config/agents/claude/statusline.nu": [
+    "6f5fddca58bb28311d364a74f4596eaa94d1a797862a61d1ff78b5e907cf3c6e"
+  ],
+  "config/agents/codex/config.toml": [
+    "6dd4d697c6a1f2062ba216c8337d8f86e992c637974a7059d886616a31cfa828",
+    "fa90419ea3af8d92202af6b6c402c283dfa9d4a5d83ebf9ff1fe1271eadbd587"
+  ],
+  "config/agents/personas/.gitkeep": [
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  ],
+  "config/agents/skills/git-get/SKILL.md": [
+    "7b2c0faadeecc88d1e4029ed9e74da5d9efa3ef740b82332f9b22d46b263bff8"
+  ],
+  "config/agents/skills/git-open/SKILL.md": [
+    "d7a6aa6c56616b72824da480a58f077244ae4d3f419243a26953dafbef9c9b5a"
+  ],
+  "config/agents/skills/git-sync/SKILL.md": [
+    "068639d832c06e2caccb4c769b69c0080733dd6b752d539469320d06f167f421"
+  ],
+  "config/agents/skills/git-tmp/SKILL.md": [
+    "88aa012ead76f96cf0f7ca276e7c9de5ba495821128900b6a5e74c12cde80035"
+  ],
+  "config/agents/skills/orchestrate/SKILL.md": [
+    "0642fdc10eb1dbf9e2fdac22988301610db987ae608bb735760bdf2bdaeb0173",
+    "5df0d803f3bc5acf3f187b7bc9dee0e2e45f1daf2743ae2445916449beeeddb1"
+  ],
+  "config/agents/skills/tabulate/SKILL.md": [
+    "40197a9f1330920fe9a1d8804af5d33a38bb547350f8821147646c374a8ed255"
+  ],
+  "config/ghostty/config": [
+    "2f31f62c5e5f9f862150f29fb71222fa9796981f6eddade7ad135db9c83f4170"
+  ],
+  "config/git/config": [
+    "475d4d36ac395011547fe1f93079ea3065bf211669901b0a835b89efe747db4f"
+  ],
+  "config/git/gitignore": [
+    "864919ead6a349ac76b3a3cde1bdc3afd272ee92bf8b45f118deb3e0512cc0b6"
+  ],
+  "config/gpg/gpg-agent.conf": [
+    "529b03f54c58c0f04e359fe6865be20b5aad676199a7184c6170014252bbb4cd"
+  ],
+  "config/homebrew/Brewfile": [
+    "80685b7ca2a24f49483a3e4a0aa685a66741f3bb2f518457ed7cd24385ab930e"
+  ],
+  "config/lazygit/config.yml": [
+    "9a7c2e7859097dd5d823698039ac7c1fe53159e0ff5d1a2f3ac1a7717ff63045"
+  ],
+  "config/macos/defaults.sh": [
+    "09c5d297704ccbef4d1d6eecfdea5d5d6351a08f853fc1dc7b8489b865575b95"
+  ],
+  "config/nvim/init.lua": [
+    "277481e05fec522fb06ce3384390db45d0d3b111ba25cf5a681f4d8adb2603c6",
+    "589034d890069713d305c4e290ef4eaac76260df0f726c233a948d4cd8424888"
+  ],
+  "config/rex/defaults.sh": [
+    "c965bc015062e7459b96ee2905ef09b353379f611d203492205777c41e5b0c80"
+  ],
+  "config/sh/.shrc": [
+    "2c8364116874a552f394a2f6f3ef1370cb385d70454928f64fa5f9fd4ad7c844"
+  ],
+  "config/sh/config.fish": [
+    "f8009ee85b795c5a0803d4464ed9f7ffe5286c04f16fbea77f5632bac783aa4f"
+  ],
+  "config/sh/config.nu": [
+    "02a70c92bd7f06b9d8b28dad6db4b260dc0841110bbeffe7ec0f5395f71cd2ed"
+  ],
+  "config/sh/fish_plugins": [
+    "d24d506b4b960e2d7570c97c5d200d5ec33d20d84e49f9e98bf3cbd2d5521d86"
+  ],
+  "config/sh/functions/compose.fish": [
+    "2ae03b522a91e0eb89289a6f66dfd889455fd1c1e6ea892cc92621e9b9bdf4d6"
+  ],
+  "config/sh/functions/k.fish": [
+    "85b8a3f0a0957b0425d747cce398dc4d38d0f4e8d6e09671b8c76236255cb508"
+  ],
+  "config/sh/functions/kctx.fish": [
+    "e0012815c1df9f2896bc05650ae06d8ba919be99d70ac8a6ea379d331dc53282"
+  ],
+  "config/sh/functions/kns.fish": [
+    "207ee75144b4528500cd92a20bd8523e002e3e4929a7bd8d4bcacd6b89a29a86"
+  ],
+  "config/sh/functions/lg.fish": [
+    "8cfb101ba53d14107230d7eb80adaf259189ef0fc1fc73b675f8586764c4b5c8"
+  ],
+  "config/sh/functions/tf.fish": [
+    "82fae80edd0c6f33640771e882a3c5b5a20f2187647355f596d7a78ed8a09588"
+  ],
+  "config/skills/git-get/SKILL.md": [
+    "7b2c0faadeecc88d1e4029ed9e74da5d9efa3ef740b82332f9b22d46b263bff8"
+  ],
+  "config/skills/git-open/SKILL.md": [
+    "d7a6aa6c56616b72824da480a58f077244ae4d3f419243a26953dafbef9c9b5a"
+  ],
+  "config/skills/git-sync/SKILL.md": [
+    "068639d832c06e2caccb4c769b69c0080733dd6b752d539469320d06f167f421"
+  ],
+  "config/skills/git-tmp/SKILL.md": [
+    "88aa012ead76f96cf0f7ca276e7c9de5ba495821128900b6a5e74c12cde80035"
+  ],
+  "config/skills/orchestrate/SKILL.md": [
+    "0642fdc10eb1dbf9e2fdac22988301610db987ae608bb735760bdf2bdaeb0173"
+  ],
+  "config/skills/tabulate/SKILL.md": [
+    "40197a9f1330920fe9a1d8804af5d33a38bb547350f8821147646c374a8ed255"
+  ],
+  "config/skills/vendor": [
+    "f5538ee84c4a47afc04ee4731d7a1d57806e6b489cc2cc405f66b282a733292e"
+  ],
+  "config/skills/vendor.json": [
+    "02b13ed507f2986e6c6d870c3b7cba539aee7700a7c8b11137c85d1f2c257304"
+  ],
+  "config/ssh/config": [
+    "3cb00340b6b0e30272fe2275a6dbd2a37f755bc78b8ef9c2b10c0cfc2695ca7d"
+  ],
+  "config/vim/vimrc": [
+    "8910dbd619f6606bc897e1f7cade6557f019c42fc1d22bca909e3db5804bf3b7",
+    "df7432eab6c4226968de3584480362d34f54c32f80a9925b647805be409e7fe6"
+  ],
+  "config/zed/settings.json": [
+    "4352e036094543a594c48f464e580f79d3ebb649d6e629e77ed2c91767d11d44"
+  ]
+}

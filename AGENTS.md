@@ -64,6 +64,8 @@ Keep private environment variables in `~/.config/fish/private.fish` and private 
 
 ## Testing
 
+After changing an embedded file, run `go generate ./...`. Commit `internal/history/hashes.json` with the change.
+
 After any change, run `go test ./...` and `tests/run`. Go tests cover dot. The nu suites in `tests/` cover repository configuration and Renovate.
 
 When adding nu tests, use `@test` commands in `tests/*_test.nu`. Limit names to letters, digits, spaces, and `, . : / - _`. The runner calls tests by bare name. Keep each test's files in the scratch `home` passed from `@before-each` as `$in`. Tests run in parallel in separate `nu -n` processes. `@after-each` removes the scratch home even on failure.

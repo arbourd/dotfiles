@@ -18,7 +18,8 @@ func Rex(ctx context.Context, u *ui.UI) error {
 	}
 
 	err := u.Env.Runner.Run(ctx, env.Cmd{
-		Name:   filepath.Join(u.Dir, rexScript),
+		Name:   "sh",
+		Args:   []string{filepath.Join(u.Dir, rexScript)},
 		Stdout: u.Env.Stdout,
 		Stderr: u.Env.Stderr,
 	})

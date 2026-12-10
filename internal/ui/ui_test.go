@@ -24,8 +24,8 @@ func newUI(t *testing.T, tty, noColor, verbose bool) (*UI, *envtest.Env) {
 func TestStatusPlain(t *testing.T) {
 	t.Parallel()
 	u, e := newUI(t, false, false, false)
-	u.Status(Linked, e.Home+"/.zshrc → /repo/sh/.shrc")
-	if got, want := e.Out.String(), "linked   ~/.zshrc → sh/.shrc\n"; got != want {
+	u.Status(Updated, e.Home+"/.zshrc")
+	if got, want := e.Out.String(), "updated  ~/.zshrc\n"; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
@@ -37,9 +37,9 @@ func TestStatusColor(t *testing.T) {
 		marker string
 		color  string
 	}{
-		{Linked, "✓", "108"}, {Merged, "✓", "108"}, {Updated, "✓", "108"}, {OK, "✓", "108"},
+		{Merged, "✓", "108"}, {Updated, "✓", "108"}, {OK, "✓", "108"},
 		{Removed, "–", "67"},
-		{Skipped, "!", "179"}, {Warn, "!", "179"},
+		{Skipped, "!", "179"}, {Warn, "!", "179"}, {Conflict, "✗", "167"},
 		{"other", "•", "244"},
 	}
 	for _, tt := range tests {

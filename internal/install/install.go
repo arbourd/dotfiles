@@ -98,13 +98,13 @@ func Brew(ctx context.Context, u *ui.UI) error {
 // Defaults applies the macOS defaults in config/macos/defaults.sh.
 func Defaults(ctx context.Context, u *ui.UI) error {
 	u.Log("macOS defaults")
-	return u.SpinCmd(ctx, "macos defaults", env.Cmd{Name: filepath.Join(u.Dir, macOSScript)})
+	return u.SpinCmd(ctx, "macos defaults", env.Cmd{Name: "sh", Args: []string{filepath.Join(u.Dir, macOSScript)}})
 }
 
 // Fisher installs Fisher and updates all fish plugins.
 func Fisher(ctx context.Context, u *ui.UI) error {
 	// curl stays because `fisher update` downloads plugins with it.
-	if err := require(u, "brew", "curl", "git"); err != nil {
+	if err := require(u, "brew", "curl"); err != nil {
 		return err
 	}
 
@@ -117,25 +117,13 @@ func Fisher(ctx context.Context, u *ui.UI) error {
 
 	fishDir := filepath.Join(u.Env.Home, ".config", "fish")
 	if _, err := os.Stat(filepath.Join(fishDir, "fish_plugins")); err != nil {
-		return fmt.Errorf("~/.config/fish/fish_plugins not found; run 'dot link' first")
+		return fmt.Errorf("~/.config/fish/fish_plugins not found; run 'dot apply' first")
 	}
 
 	if err := paths.Ensure(filepath.Join(fishDir, "functions")+"/", 0); err != nil {
 		return err
 	}
 	// fisher's version is pinned in fish_plugins; `fisher install` would conflict with an existing fisher.
-	// Only a managed sparse clone is restored: a full dev clone may hold the owner's uncommitted edits.
-	if sparseClone(ctx, u) {
-		if err := u.Env.Runner.Run(ctx, env.Cmd{
-			Name:   "git",
-			Args:   []string{"-C", u.Dir, "checkout", fishPlugins},
-			Stdout: u.Env.Stdout,
-			Stderr: u.Env.Stderr,
-		}); err != nil {
-			return fmt.Errorf("restore %s: %w", fishPlugins, err)
-		}
-	}
-
 	// Downloading here makes a failed fetch an error; fish's `&&` only checks `source`.
 	// FisherVersion matches the fisher pin in config/sh/fish_plugins, which `fisher update` keeps.
 	script, err := fetch(ctx, FisherBaseURL+"/"+FisherCommit+"/functions/fisher.fish")
@@ -147,17 +135,6 @@ func Fisher(ctx context.Context, u *ui.UI) error {
 		Args:  []string{"-c", "source - && fisher update"},
 		Stdin: bytes.NewReader(script),
 	})
-}
-
-// sparseClone reports whether the dotfiles directory is a sparse checkout, as `dot init` makes.
-func sparseClone(ctx context.Context, u *ui.UI) bool {
-	var out bytes.Buffer
-	err := u.Env.Runner.Run(ctx, env.Cmd{
-		Name:   "git",
-		Args:   []string{"-C", u.Dir, "config", "--bool", "--get", "core.sparseCheckout"},
-		Stdout: &out,
-	})
-	return err == nil && strings.TrimSpace(out.String()) == "true"
 }
 
 // Vim installs vim-plug and updates every Vim plugin, and Neovim's vim.pack plugins when installed.
@@ -176,7 +153,7 @@ func nvim(ctx context.Context, u *ui.UI) error {
 	const config = ".config/nvim/init.lua"
 	u.Log("Neovim")
 	if _, err := os.Stat(filepath.Join(u.Env.Home, config)); err != nil {
-		return fmt.Errorf("~/%s not found; run 'dot link' first", config)
+		return fmt.Errorf("~/%s not found; run 'dot apply' first", config)
 	}
 	return runEditor(ctx, u, "nvim plugins", env.Cmd{
 		Name: "nvim",
@@ -191,7 +168,7 @@ func plug(ctx context.Context, u *ui.UI) error {
 
 	u.Log("Vim")
 	if _, err := os.Stat(filepath.Join(u.Env.Home, ".vim/vimrc")); err != nil {
-		return fmt.Errorf("~/.vim/vimrc not found; run 'dot link' first")
+		return fmt.Errorf("~/.vim/vimrc not found; run 'dot apply' first")
 	}
 
 	autoload := filepath.Join(u.Env.Home, ".vim/autoload")

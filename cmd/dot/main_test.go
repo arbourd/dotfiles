@@ -91,7 +91,7 @@ func TestErrorsGoToStderrWithExit1(t *testing.T) {
 		"unknown command": {"nope"},
 		"unknown target":  {"install", "bogus"},
 		"empty target":    {"merge", ""},
-		"missing clone":   {"link"},
+		"missing clone":   {"update"},
 	}
 	for name, args := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -105,6 +105,10 @@ func TestErrorsGoToStderrWithExit1(t *testing.T) {
 			}
 			if !strings.HasPrefix(r.stderr, "error: ") {
 				t.Errorf("stderr = %q", r.stderr)
+			}
+			if name == "missing clone" && (!strings.HasPrefix(r.stderr, "error: dotfiles not found at ") ||
+				!strings.HasSuffix(r.stderr, "/.local/share/dotfiles; run dot init\n")) {
+				t.Errorf("missing clone diagnostic = %q", r.stderr)
 			}
 		})
 	}
