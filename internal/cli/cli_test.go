@@ -329,3 +329,32 @@ func TestUnknownCommandWithHelp(t *testing.T) {
 		})
 	}
 }
+
+func TestCIInstallTargetsMatchDefaults(t *testing.T) {
+	t.Parallel()
+	workflow, err := os.ReadFile(filepath.Join("..", "..", ".github", "workflows", "ci.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var got []string
+	for line := range strings.SplitSeq(string(workflow), "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "#") {
+			continue
+		}
+		if _, args, ok := strings.Cut(line, "bin/dot install "); ok {
+			got = append(got, strings.Fields(args)...)
+		}
+	}
+	slices.Sort(got)
+	got = slices.Compact(got)
+
+	var want []string
+	for _, target := range DefaultTargets().Install {
+		want = append(want, target.Name)
+	}
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("CI install targets = %v, want %v", got, want)
+	}
+}

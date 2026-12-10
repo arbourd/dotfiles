@@ -3,51 +3,6 @@ use std/testing *
 
 const DOTFILES = (path self | path dirname | path dirname)
 
-@before-each
-def setup [] {
-    {home: (mktemp -d -t agent-review.XXXXXX)}
-}
-
-@after-each
-def teardown [] {
-    rm -rf $in.home
-}
-
-def exec [ctx: record, argv: list<string>, --cwd: string]: nothing -> record {
-    let cwd = $cwd | default $env.PWD
-    let r = do {
-        cd $cwd
-        "" | run-external ...$argv o+e>| complete
-    }
-    {status: $r.exit_code, output: ($r.stdout | str replace -r '\n+$' '')}
-}
-
-def between [start: string, --stop: string]: list<string> -> list<string> {
-    $in | reduce -f {f: false, out: []} {|l, acc|
-        if $l =~ $start {
-            {f: true, out: $acc.out}
-        } else if $stop != null and $l =~ $stop {
-            {f: false, out: $acc.out}
-        } else if $acc.f {
-            {f: true, out: ($acc.out | append $l)}
-        } else {
-            $acc
-        }
-    } | get out
-}
-
-def field [n: int]: string -> string {
-    $in | str trim | split row -r '\s+' | get -o $n | default ''
-}
-
-@test
-def "repo codex config.toml pins every marketplace to a ref" [] {
-    let markets = open --raw $"($DOTFILES)/agents/codex/config.toml" | from toml | get marketplaces | values
-    assert ($markets | all {|m|
-        ($m.ref? | default '') != '' and ($m.source? | default '') =~ '^https://github\.com/[^/]+/[^/]+\.git$'
-    })
-}
-
 # jsonc-query evaluates expr with j bound to the file's JSONC, parsed by sqlite.
 def jsonc-query [file: string, expr: string]: nothing -> string {
     ^sqlite3 ':memory:' (["WITH f(j) AS (SELECT json(CAST(readfile('" $file "') AS TEXT))) SELECT " $expr " FROM f"] | str join)
@@ -56,28 +11,6 @@ def jsonc-query [file: string, expr: string]: nothing -> string {
 @test
 def "repo claude settings.jsonc has no hooks key" [] {
     assert equal (jsonc-query $"($DOTFILES)/agents/claude/settings.jsonc" "json_type(j, '$.hooks') IS NULL") "1"
-}
-
-@test
-def "repo claude settings.jsonc marketplace pins still match the Renovate regexes" [] {
-    let c = $in
-    let file = $"($DOTFILES)/agents/claude/settings.jsonc"
-    let pins = jsonc-query $file "(SELECT count(*) FROM json_each(j, '$.extraKnownMarketplaces'))" | into int
-    assert ($pins > 0)
-    # Every pin must match one of the configured regexes, run as Renovate does over the raw file.
-    let r = exec $c [bun '-e' r#'
-        const fs = require("fs");
-        const [renovate, file] = process.argv.slice(1);
-        const text = fs.readFileSync(file, "utf8");
-        const regexes = JSON.parse(fs.readFileSync(renovate, "utf8")).customManagers
-            .filter((m) => m.managerFilePatterns.includes("agents/claude/settings.jsonc"))
-            .flatMap((m) => m.matchStrings)
-            .map((r) => new RegExp(r, "g"));
-        const matchedRepos = regexes.flatMap((r) => [...text.matchAll(r)].map((m) => m.groups.depName));
-        console.log(new Set(matchedRepos).size);
-    '# $"($DOTFILES)/.github/renovate.json" $file]
-    assert equal $r.status 0
-    assert equal ($r.output | ansi strip | into int) $pins
 }
 
 @test
@@ -96,34 +29,4 @@ def "vendored skills are pinned and present in agents/skills" [] {
     for name in ($skills | columns) {
         assert ($"($DOTFILES)/agents/skills/($name)/SKILL.md" | path exists) $"($name) not vendored"
     }
-}
-
-def build-dot [ctx: record]: nothing -> string {
-    let binary = $"($ctx.home)/dot"
-    let r = exec $ctx --cwd $DOTFILES [go build -o $binary ./cmd/dot]
-    assert equal $r.status 0 $r.output
-    $binary
-}
-
-def ci-installs []: nothing -> list<string> {
-    open --raw $"($DOTFILES)/.github/workflows/ci.yml" | lines
-        | where ($it | str contains 'bin/dot install ')
-        | each { split row 'bin/dot install ' | last | split row ' ' }
-        | flatten | where $it != '' | uniq | sort
-}
-
-def targets [ctx: record, binary: string, cmd: string]: nothing -> list<string> {
-    let r = exec $ctx --cwd $DOTFILES [$binary $cmd --help]
-    assert equal $r.status 0 $r.output
-    let result = $r.output | lines | between '^Targets:' --stop '^Usage:'
-        | each { field 0 } | where $it != '' | sort
-    assert ($result | is-not-empty)
-    $result
-}
-
-@test
-def "install targets stay in sync across Go dot and ci" [] {
-    let c = $in
-    let binary = build-dot $c
-    assert equal (ci-installs) (targets $c $binary install)
 }

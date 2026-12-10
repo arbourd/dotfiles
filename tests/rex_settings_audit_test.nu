@@ -88,5 +88,6 @@ def "rex-settings-audit compare.nu passes on the repo defaults script" [] {
     let repo = open --raw ($DOTFILES | path join 'rex/defaults.sh')
     let result = _compare $home $repo ''
     assert equal $result.status 0
+    assert str contains $result.output ' live=unset'
     assert not ($result.output | str contains 'line=')
 }
