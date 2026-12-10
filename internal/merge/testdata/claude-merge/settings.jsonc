@@ -1,1 +1,1 @@
-{"theme":"dark","gone":null,"allow":["a"],"obj":{"x":1},"added":{"y":[1,2]},"num":2,"empty":"x","same":"s"}
+{"theme":"dark","gone":null,"alreadyGone":null,"allow":["a"],"obj":{"x":1},"added":{"y":[1,2]},"num":2,"empty":"x","same":"s","nul":{"x":1},"keep":["a","b","c"]}
