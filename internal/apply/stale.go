@@ -11,9 +11,14 @@ import (
 	"github.com/arbourd/dotfiles/internal/ui"
 )
 
-// removeStale checks only historical destinations for skills and fish functions.
-func removeStale(u *ui.UI, targets map[string]bool, oldClone string) error {
-	home := filepath.Clean(u.Env.Home)
+type staleFile struct {
+	dst, root, rel string
+}
+
+// findStale checks only historical destinations for skills and fish functions.
+func findStale(home string, targets map[string]bool, oldClone string) []staleFile {
+	home = filepath.Clean(home)
+	var stale []staleFile
 	for _, key := range history.Paths() {
 		rel, ok := strings.CutPrefix(key, skillPrefix)
 		dirs := skillDirs
@@ -26,17 +31,25 @@ func removeStale(u *ui.UI, targets map[string]bool, oldClone string) error {
 		}
 		for _, dir := range dirs {
 			root := filepath.Join(home, dir)
-			dst := filepath.Join(root, rel)
-			if targets[strings.ToLower(filepath.Join(dir, rel))] ||
+			homeRel := filepath.Join(dir, rel)
+			dst := filepath.Join(home, homeRel)
+			if targets[strings.ToLower(homeRel)] ||
 				!localParents(home, filepath.Dir(dst)) || !isStale(dst, key, oldClone) {
 				continue
 			}
-			if err := os.Remove(dst); err != nil {
-				return err
-			}
-			u.Status(ui.Removed, dst)
-			for parent := filepath.Dir(dst); parent != root && os.Remove(parent) == nil; parent = filepath.Dir(parent) {
-			}
+			stale = append(stale, staleFile{dst: dst, root: root, rel: homeRel})
+		}
+	}
+	return stale
+}
+
+func removeStale(u *ui.UI, stale []staleFile) error {
+	for _, f := range stale {
+		if err := os.Remove(f.dst); err != nil {
+			return err
+		}
+		u.Status(ui.Removed, f.dst)
+		for parent := filepath.Dir(f.dst); parent != f.root && os.Remove(parent) == nil; parent = filepath.Dir(parent) {
 		}
 	}
 	return nil

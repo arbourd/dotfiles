@@ -203,6 +203,19 @@ func (a *app) root() *cobra.Command {
 			},
 		},
 		a.applyCommand(),
+		&cobra.Command{
+			Use:   "diff",
+			Short: "previews changes to copied dotfiles",
+			Args:  noArgs,
+			RunE: func(_ *cobra.Command, _ []string) error {
+				u, cleanup, err := a.ui()
+				if err != nil {
+					return err
+				}
+				defer cleanup()
+				return apply.Diff(u)
+			},
+		},
 		a.targetCommand("install", "installs all packages, or just the targets given", a.targets.Install),
 		a.targetCommand("merge", "merges settings into claude, codex and rex, or just the targets given", a.targets.Merge),
 		&cobra.Command{

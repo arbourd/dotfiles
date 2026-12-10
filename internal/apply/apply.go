@@ -20,6 +20,7 @@ type action int
 
 const (
 	keep action = iota
+	create
 	write
 	conflict
 )
@@ -31,25 +32,30 @@ type change struct {
 	action action
 }
 
+type applyPlan struct {
+	changes []change
+	stale   []staleFile
+}
+
 // Apply copies every file whose home copy is missing, unchanged since dot shipped it,
 // or a link into the old clone. It reports other differences as conflicts, which
 // force overwrites, and then removes stale files.
 func Apply(u *ui.UI, force bool) error {
 	home, oldClone := u.Env.Home, paths.DefaultPath(u.Env)
-	changes, err := plan(u.Dir, home, oldClone, force)
+	planned, err := plan(u.Dir, home, oldClone, force)
 	if err != nil {
 		return err
 	}
 
 	u.Log("Applying dotfiles")
 	conflicts := 0
-	for _, c := range changes {
+	for _, c := range planned.changes {
 		dst := filepath.Join(home, c.dst)
 		switch c.action {
 		case conflict:
 			conflicts++
 			u.Status(ui.Conflict, dst)
-		case write:
+		case create, write:
 			if dir := cloneParent(home, dst, oldClone); dir != "" {
 				if err := os.Remove(dir); err != nil {
 					return err
@@ -72,7 +78,7 @@ func Apply(u *ui.UI, force bool) error {
 		}
 	}
 
-	if err := removeStale(u, targets(changes), oldClone); err != nil {
+	if err := removeStale(u, planned.stale); err != nil {
 		return err
 	}
 	if conflicts > 0 {
@@ -82,34 +88,34 @@ func Apply(u *ui.UI, force bool) error {
 }
 
 // plan decides what Apply does with each file without changing anything.
-func plan(dir, home, oldClone string, force bool) ([]change, error) {
+func plan(dir, home, oldClone string, force bool) (applyPlan, error) {
 	files := sourceFiles()
 	changes := make([]change, 0, len(files))
 	for _, f := range files {
 		data, err := os.ReadFile(filepath.Join(dir, f.src))
 		if err != nil {
-			return nil, err
+			return applyPlan{}, err
 		}
 		a, err := decide(f, home, data, oldClone)
 		if err != nil {
-			return nil, fmt.Errorf("plan %s: %w", f.dst, err)
+			return applyPlan{}, fmt.Errorf("plan %s: %w", f.dst, err)
 		}
 		if a == conflict && force {
 			a = write
 		}
 		changes = append(changes, change{file: f, data: data, action: a})
 	}
-	return changes, nil
+	return applyPlan{changes: changes, stale: findStale(home, targets(changes), oldClone)}, nil
 }
 
 // decide keeps exact matches, writes missing files, mode repairs, shipped versions, and clone links, and flags other differences.
 func decide(f file, home string, data []byte, oldClone string) (action, error) {
 	dst := filepath.Join(home, f.dst)
-	if cloneParent(home, dst, oldClone) != "" {
-		return write, nil
-	}
 	info, err := os.Lstat(dst)
 	if errors.Is(err, fs.ErrNotExist) {
+		return create, nil
+	}
+	if cloneParent(home, dst, oldClone) != "" {
 		return write, nil
 	}
 	if err != nil {
