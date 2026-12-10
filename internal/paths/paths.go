@@ -1,4 +1,4 @@
-// Package paths resolves the dotfiles directory and provides filesystem helpers.
+// Package paths locates the old dotfiles clone and creates files and directories.
 package paths
 
 import (
@@ -10,21 +10,11 @@ import (
 	"strings"
 
 	"github.com/arbourd/dotfiles/internal/env"
-	"github.com/arbourd/dotfiles/internal/ui"
 )
 
-// DotfilesPath returns the directory dot manages: $DOT_DIR if set, otherwise
-// the default path. The result is absolute and cleaned.
-func DotfilesPath(e *env.Env) string {
-	if e.DotDir != "" {
-		return abs(e.DotDir)
-	}
-	return DefaultPath(e)
-}
-
-// DefaultPath returns where `init` clones the dotfiles: $XDG_DATA_HOME/dotfiles,
+// OldClone returns where dot used to clone the dotfiles: $XDG_DATA_HOME/dotfiles,
 // or ~/.local/share/dotfiles when XDG_DATA_HOME is unset.
-func DefaultPath(e *env.Env) string {
+func OldClone(e *env.Env) string {
 	if e.XDGDataHome != "" {
 		return abs(filepath.Join(e.XDGDataHome, "dotfiles"))
 	}
@@ -36,29 +26,6 @@ func abs(p string) string {
 		return a
 	}
 	return filepath.Clean(p)
-}
-
-// WarnLocation warns when $DOT_DIR points to a checkout other than the managed one.
-func WarnLocation(u *ui.UI, e *env.Env) {
-	if e.DotDir == "" {
-		return
-	}
-	dir, def := DotfilesPath(e), DefaultPath(e)
-	if sameDir(dir, def) {
-		return
-	}
-	u.Status(ui.Warn, fmt.Sprintf("running from %s, not %s", dir, def))
-}
-
-// sameDir reports whether a and b are the same path, comparing symlink-resolved
-// paths when both exist.
-func sameDir(a, b string) bool {
-	if a == b {
-		return true
-	}
-	ra, errA := filepath.EvalSymlinks(a)
-	rb, errB := filepath.EvalSymlinks(b)
-	return errA == nil && errB == nil && ra == rb
 }
 
 // Ensure creates path and its parents; a trailing slash makes it a directory.

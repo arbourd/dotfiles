@@ -6,9 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
-	"os"
-	"path/filepath"
+	"runtime/debug"
 	"slices"
 
 	"github.com/spf13/cobra"
@@ -16,8 +14,6 @@ import (
 	"github.com/arbourd/dotfiles/internal/apply"
 	"github.com/arbourd/dotfiles/internal/env"
 	"github.com/arbourd/dotfiles/internal/merge"
-	"github.com/arbourd/dotfiles/internal/paths"
-	"github.com/arbourd/dotfiles/internal/repo"
 	"github.com/arbourd/dotfiles/internal/source"
 	"github.com/arbourd/dotfiles/internal/ui"
 )
@@ -54,7 +50,7 @@ func run(ctx context.Context, e *env.Env, version string, ts Targets, args []str
 	if err == nil {
 		return 0
 	}
-	u := a.cloneUI()
+	u := ui.New(e, "", a.verbose)
 	_, isUsage := errors.AsType[*usageError](err)
 	if isUsage {
 		u.Err(err.Error())
@@ -80,80 +76,17 @@ type app struct {
 }
 
 func (a *app) ui() (*ui.UI, func(), error) {
-	if a.env.DotDir != "" {
-		if err := a.needRepo(a.cloneUI(), false); err != nil {
-			return nil, nil, err
-		}
-	}
 	dir, cleanup, err := source.Open(a.env)
 	if err != nil {
-		return nil, nil, fmt.Errorf("open dotfiles source: %w", err)
+		return nil, nil, err
 	}
 	return ui.New(a.env, dir, a.verbose), cleanup, nil
-}
-
-func (a *app) cloneUI() *ui.UI {
-	return ui.New(a.env, paths.DotfilesPath(a.env), a.verbose)
-}
-
-// Repo-relative Brewfile paths that mark a complete checkout.
-const (
-	brewfile       = "config/homebrew/Brewfile"
-	legacyBrewfile = "Brewfile"
-)
-
-// needRepo checks for a Brewfile. Update and version also accept the old root-level path.
-func (a *app) needRepo(u *ui.UI, legacy bool) error {
-	fi, err := os.Stat(u.Dir)
-	if errors.Is(err, fs.ErrNotExist) || (err == nil && !fi.IsDir()) {
-		if a.env.DotDir != "" {
-			return fmt.Errorf("DOT_DIR %s not found", u.Dir)
-		}
-		return fmt.Errorf("dotfiles not found at %s; run dot init", u.Dir)
-	}
-	if err != nil {
-		return fmt.Errorf("check dotfiles at %s: %w", u.Dir, err)
-	}
-	files := []string{brewfile}
-	if legacy {
-		files = append(files, legacyBrewfile)
-	}
-	for _, f := range files {
-		_, err := os.Stat(filepath.Join(u.Dir, f))
-		if err == nil {
-			return nil
-		}
-		if !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("check dotfiles at %s: %w", u.Dir, err)
-		}
-	}
-	if a.env.DotDir != "" {
-		return fmt.Errorf("DOT_DIR %s has no Brewfile", u.Dir)
-	}
-	return fmt.Errorf("dotfiles at %s are incomplete (no Brewfile); remove it and run dot init", u.Dir)
-}
-
-// step wraps work that runs from an existing clone, warning first when it is
-// not the default one.
-func (a *app) step(fn func(ctx context.Context, u *ui.UI, args []string) error) func(*cobra.Command, []string) error {
-	return a.stepWith(false, fn)
-}
-
-func (a *app) stepWith(legacy bool, fn func(ctx context.Context, u *ui.UI, args []string) error) func(*cobra.Command, []string) error {
-	return func(cmd *cobra.Command, args []string) error {
-		u := a.cloneUI()
-		if err := a.needRepo(u, legacy); err != nil {
-			return err
-		}
-		paths.WarnLocation(u, a.env)
-		return fn(cmd.Context(), u, args)
-	}
 }
 
 func (a *app) root() *cobra.Command {
 	root := &cobra.Command{
 		Use:           "dot",
-		Short:         "Sets up and maintains this machine from the dotfiles repository",
+		Short:         "Sets up and maintains this machine with dotfiles",
 		SilenceErrors: true,
 		SilenceUsage:  true,
 		// a bare root would otherwise print help and exit 0
@@ -194,14 +127,6 @@ func (a *app) root() *cobra.Command {
 	})
 
 	root.AddCommand(
-		&cobra.Command{
-			Use:   "init",
-			Short: "clones dotfiles to ~/.local/share/dotfiles as a sparse checkout",
-			Args:  noArgs,
-			RunE: func(cmd *cobra.Command, _ []string) error {
-				return repo.Init(cmd.Context(), a.cloneUI())
-			},
-		},
 		a.applyCommand(),
 		&cobra.Command{
 			Use:   "diff",
@@ -220,31 +145,22 @@ func (a *app) root() *cobra.Command {
 		a.targetCommand("merge", "merges settings into claude, codex and rex, or just the targets given", a.targets.Merge),
 		&cobra.Command{
 			Use:   "update",
-			Short: "updates the dotfiles repository",
+			Short: "shows how to upgrade dot",
 			Args:  noArgs,
-			RunE: a.stepWith(true, func(ctx context.Context, u *ui.UI, _ []string) error {
-				return repo.Update(ctx, u)
-			}),
+			Run: func(_ *cobra.Command, _ []string) {
+				fmt.Fprintln(a.env.Stdout, "Run brew upgrade dot to get the latest release, then run dot apply.")
+			},
 		},
 		&cobra.Command{
 			Use:   "version",
-			Short: "prints the dot version and the dotfiles commit sha",
+			Short: "prints the dot version and the build commit SHA",
 			Args:  noArgs,
-			RunE: func(cmd *cobra.Command, _ []string) error {
-				u := a.cloneUI()
-				if err := a.needRepo(u, true); err != nil {
-					return err
+			Run: func(_ *cobra.Command, _ []string) {
+				sha := revision()
+				if sha != "unknown" {
+					sha = ui.New(a.env, "", a.verbose).Hyperlink("https://github.com/arbourd/dotfiles/commit/"+sha, sha)
 				}
-				sha, err := repo.Head(cmd.Context(), u)
-				if err != nil {
-					return err
-				}
-				var link string
-				if url := repo.URL(cmd.Context(), u); url != "" {
-					link = url + "/commit/" + sha
-				}
-				fmt.Fprintf(a.env.Stdout, "dot %s (%s)\n", a.version, u.Hyperlink(link, sha))
-				return nil
+				fmt.Fprintf(a.env.Stdout, "dot %s (%s)\n", a.version, sha)
 			},
 		},
 	)
@@ -263,12 +179,23 @@ func (a *app) applyCommand() *cobra.Command {
 				return err
 			}
 			defer cleanup()
-			paths.WarnLocation(u, a.env)
 			return apply.Apply(u, force)
 		},
 	}
 	cmd.Flags().BoolVar(&force, "force", false, "overwrites conflicting files")
 	return cmd
+}
+
+// revision returns the commit dot was built from, or "unknown" without VCS build info.
+func revision() string {
+	if info, ok := debug.ReadBuildInfo(); ok {
+		for _, s := range info.Settings {
+			if s.Key == "vcs.revision" {
+				return s.Value
+			}
+		}
+	}
+	return "unknown"
 }
 
 func noArgs(cmd *cobra.Command, args []string) error {
@@ -321,8 +248,6 @@ func (a *app) targetCommand(name, short string, ts []Target) *cobra.Command {
 			if dryRun {
 				return preview(a.env.Stdout, u, selected)
 			}
-			// After the dry-run branch: this warning goes to stdout and would corrupt the JSON.
-			paths.WarnLocation(u, a.env)
 			if len(args) == 0 && name == "merge" {
 				u.Log("Merging settings")
 			}

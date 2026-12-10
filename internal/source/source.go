@@ -2,17 +2,31 @@
 package source
 
 import (
+	"errors"
+	"fmt"
+	"io/fs"
 	"os"
+	"path/filepath"
 
 	"github.com/arbourd/dotfiles"
 	"github.com/arbourd/dotfiles/internal/env"
-	"github.com/arbourd/dotfiles/internal/paths"
 )
 
 // Open returns the dotfiles directory and a cleanup function to call when done.
 func Open(e *env.Env) (string, func(), error) {
 	if e.DotDir != "" {
-		return paths.DotfilesPath(e), func() {}, nil
+		dir, err := filepath.Abs(e.DotDir)
+		if err != nil {
+			return "", nil, err
+		}
+		info, err := os.Stat(dir)
+		if errors.Is(err, fs.ErrNotExist) || (err == nil && !info.IsDir()) {
+			return "", nil, fmt.Errorf("DOT_DIR %s not found", dir)
+		}
+		if err != nil {
+			return "", nil, err
+		}
+		return dir, func() {}, nil
 	}
 
 	dir, err := os.MkdirTemp("", "dot-")

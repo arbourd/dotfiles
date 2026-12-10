@@ -8,5 +8,5 @@ const (
 	rexScript          = "config/rex/defaults.sh"
 )
 
-// RepoFiles lists every repo-relative file the merge targets read, so a sparse clone can be checked against it.
+// RepoFiles lists the source files used by the merge targets for the embedded file test.
 var RepoFiles = []string{claudeSettingsFile, claudeConfigFile, codexConfigFile, rexScript}

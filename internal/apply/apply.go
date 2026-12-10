@@ -3,6 +3,7 @@ package apply
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -41,7 +42,7 @@ type applyPlan struct {
 // or a link into the old clone. It reports other differences as conflicts, which
 // force overwrites, and then removes stale files.
 func Apply(u *ui.UI, force bool) error {
-	home, oldClone := u.Env.Home, paths.DefaultPath(u.Env)
+	home, oldClone := filepath.Clean(u.Env.Home), paths.OldClone(u.Env)
 	planned, err := plan(u.Dir, home, oldClone, force)
 	if err != nil {
 		return err
@@ -61,10 +62,7 @@ func Apply(u *ui.UI, force bool) error {
 					return err
 				}
 			}
-			parentMode := touches[filepath.Dir(c.dst)+"/"]
-			if parentMode == 0 {
-				parentMode = 0o755
-			}
+			parentMode := cmp.Or(touches[filepath.Dir(c.dst)+"/"], 0o755)
 			if err := writeFile(dst, c.data, c.mode, parentMode); err != nil {
 				return fmt.Errorf("write %s: %w", dst, err)
 			}
@@ -73,12 +71,13 @@ func Apply(u *ui.UI, force bool) error {
 	}
 
 	for name, mode := range touches {
-		if err := touchPath(home, name, mode); err != nil {
-			return fmt.Errorf("touch %s: %w", name, err)
+		// Join would drop the trailing slash that marks a directory.
+		if err := paths.Ensure(home+"/"+name, mode); err != nil {
+			return err
 		}
 	}
 
-	if err := removeStale(u, planned.stale); err != nil {
+	if err := removeStale(u, home, planned.stale); err != nil {
 		return err
 	}
 	if conflicts > 0 {
@@ -88,6 +87,7 @@ func Apply(u *ui.UI, force bool) error {
 }
 
 // plan decides what Apply does with each file without changing anything.
+// home must be clean.
 func plan(dir, home, oldClone string, force bool) (applyPlan, error) {
 	files := sourceFiles()
 	changes := make([]change, 0, len(files))
@@ -105,7 +105,8 @@ func plan(dir, home, oldClone string, force bool) (applyPlan, error) {
 		}
 		changes = append(changes, change{file: f, data: data, action: a})
 	}
-	return applyPlan{changes: changes, stale: findStale(home, targets(changes), oldClone)}, nil
+	stale := append(findStale(home, targets(changes), oldClone), findRetiredSkillLinks(home, oldClone)...)
+	return applyPlan{changes: changes, stale: stale}, nil
 }
 
 // decide keeps exact matches, writes missing files, mode repairs, shipped versions, and clone links, and flags other differences.
@@ -186,27 +187,6 @@ func writeFile(dst string, data []byte, mode, parentMode fs.FileMode) error {
 		return err
 	}
 	return os.Rename(f.Name(), dst)
-}
-
-func touchPath(home, name string, mode fs.FileMode) error {
-	dst := filepath.Join(home, name)
-	if strings.HasSuffix(name, "/") {
-		if err := os.Mkdir(dst, mode); !errors.Is(err, fs.ErrExist) {
-			return err
-		}
-		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-		return err
-	}
-	f, err := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
-	if errors.Is(err, fs.ErrExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	return f.Close()
 }
 
 // targets returns the home paths that dot manages.

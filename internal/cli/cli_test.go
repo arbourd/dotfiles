@@ -42,13 +42,6 @@ func runDot(t *testing.T, r *recorder, args ...string) (int, *envtest.Env) {
 	t.Helper()
 	e := envtest.New(t)
 	e.DotDir = t.TempDir()
-	brewfile := filepath.Join(e.DotDir, "config", "homebrew", "Brewfile")
-	if err := os.MkdirAll(filepath.Dir(brewfile), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(brewfile, nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
 	ts := Targets{
 		Install: r.targets("install", "brew", "defaults", "fisher", "vim"),
 		Merge:   r.targets("merge", "claude", "codex", "rex"),
@@ -182,9 +175,9 @@ func TestMergeLogsHeaderOnlyWithoutTargets(t *testing.T) {
 	}
 }
 
-func TestRepoCommandsNeedAClone(t *testing.T) {
+func TestSourceCommandsReportMissingDotDir(t *testing.T) {
 	t.Parallel()
-	for _, cmd := range []string{"apply", "install", "merge", "update", "version"} {
+	for _, cmd := range []string{"apply", "diff", "install", "merge"} {
 		r := &recorder{}
 		e := envtest.New(t)
 		e.DotDir = e.Home + "/missing"
@@ -196,93 +189,6 @@ func TestRepoCommandsNeedAClone(t *testing.T) {
 			t.Errorf("%s: ran %v", cmd, r.ran)
 		}
 	}
-}
-
-// A DOT_DIR checkout must contain the runtime files.
-func TestRepoCommandsRefuseIncompleteClone(t *testing.T) {
-	t.Parallel()
-	for _, cmd := range []string{"apply", "install", "merge"} {
-		r := &recorder{}
-		e := envtest.New(t)
-		e.DotDir = t.TempDir()
-		if err := os.Mkdir(filepath.Join(e.DotDir, ".git"), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		code := run(context.Background(), e.Env, "1.2.3", Targets{Install: r.targets("install", "brew"), Merge: r.targets("merge", "rex")}, []string{cmd})
-		if code != 1 || !strings.Contains(e.ErrOut.String(), "DOT_DIR "+e.DotDir+" has no Brewfile") {
-			t.Errorf("%s: exit %d, stderr %q", cmd, code, e.ErrOut)
-		}
-		if len(r.ran) != 0 {
-			t.Errorf("%s: ran %v", cmd, r.ran)
-		}
-	}
-}
-
-// Update must accept the root Brewfile so it can apply the new sparse patterns.
-func TestLegacyCloneAllowsOnlyUpdateAndVersion(t *testing.T) {
-	t.Parallel()
-	for cmd, allowed := range map[string]bool{"apply": false, "install": false, "merge": false, "update": true, "version": true} {
-		r := &recorder{}
-		e := envtest.New(t)
-		e.Fake.Succeed("git")
-		e.DotDir = t.TempDir()
-		if err := os.WriteFile(filepath.Join(e.DotDir, "Brewfile"), nil, 0o644); err != nil {
-			t.Fatal(err)
-		}
-		run(context.Background(), e.Env, "1.2.3", Targets{Install: r.targets("install", "brew"), Merge: r.targets("merge", "rex")}, []string{cmd})
-		if refused := strings.Contains(e.ErrOut.String(), "no Brewfile"); refused == allowed {
-			t.Errorf("%s: refused = %v, want %v; stderr %q", cmd, refused, !allowed, e.ErrOut)
-		}
-	}
-}
-
-// A stat error other than "missing" must surface as is, not tell the user to delete the clone.
-func TestRepoCommandsReportUnreadableClone(t *testing.T) {
-	t.Parallel()
-	if os.Geteuid() == 0 {
-		t.Skip("root ignores directory permissions")
-	}
-	tests := map[string]func(t *testing.T) string{
-		// The checkout itself cannot be statted.
-		"checkout": func(t *testing.T) string {
-			parent := filepath.Join(t.TempDir(), "locked")
-			if err := os.Mkdir(parent, 0o755); err != nil {
-				t.Fatal(err)
-			}
-			lock(t, parent)
-			return filepath.Join(parent, "dotfiles")
-		},
-		// The checkout is a directory, but Brewfile cannot be statted: no search permission.
-		"Brewfile": func(t *testing.T) string {
-			dir := filepath.Join(t.TempDir(), "dotfiles")
-			if err := os.Mkdir(dir, 0o755); err != nil {
-				t.Fatal(err)
-			}
-			lock(t, dir)
-			return dir
-		},
-	}
-	for name, setup := range tests {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			r := &recorder{}
-			e := envtest.New(t)
-			e.DotDir = setup(t)
-			code := run(context.Background(), e.Env, "1.2.3", Targets{Install: r.targets("install", "brew"), Merge: r.targets("merge", "rex")}, []string{"apply"})
-			if got := e.ErrOut.String(); code != 1 || !strings.Contains(got, "permission denied") || strings.Contains(got, "remove it") || strings.Contains(got, "run dot init") {
-				t.Errorf("exit %d, stderr %q; want the permission error without cleanup advice", code, got)
-			}
-		})
-	}
-}
-
-// lock removes all permissions from dir and restores them when the test ends.
-func lock(t *testing.T, dir string) {
-	t.Helper()
-	if err := os.Chmod(dir, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
 }
 
 func TestHelpListsTargets(t *testing.T) {

@@ -91,7 +91,6 @@ func TestErrorsGoToStderrWithExit1(t *testing.T) {
 		"unknown command": {"nope"},
 		"unknown target":  {"install", "bogus"},
 		"empty target":    {"merge", ""},
-		"missing clone":   {"update"},
 	}
 	for name, args := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -106,10 +105,7 @@ func TestErrorsGoToStderrWithExit1(t *testing.T) {
 			if !strings.HasPrefix(r.stderr, "error: ") {
 				t.Errorf("stderr = %q", r.stderr)
 			}
-			if name == "missing clone" && (!strings.HasPrefix(r.stderr, "error: dotfiles not found at ") ||
-				!strings.HasSuffix(r.stderr, "/.local/share/dotfiles; run dot init\n")) {
-				t.Errorf("missing clone diagnostic = %q", r.stderr)
-			}
+
 		})
 	}
 }
@@ -137,22 +133,5 @@ func TestCompletionScripts(t *testing.T) {
 		if !strings.Contains(r.stdout, target+"\t") {
 			t.Errorf("install completion missing %s: %q", target, r.stdout)
 		}
-	}
-}
-
-func TestVersionFromRepo(t *testing.T) {
-	t.Parallel()
-	wd, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	root := filepath.Join(wd, "..", "..")
-	sha, err := exec.Command("git", "-C", root, "rev-parse", "--short", "HEAD").Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	r := dot(t, []string{"DOT_DIR=" + root}, "version")
-	if want := "dot dev (" + strings.TrimSpace(string(sha)) + ")\n"; r.code != 0 || r.stdout != want {
-		t.Errorf("exit %d, stdout %q, want %q, stderr %q", r.code, r.stdout, want, r.stderr)
 	}
 }

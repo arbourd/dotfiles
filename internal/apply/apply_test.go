@@ -143,7 +143,7 @@ func TestRemoveStale(t *testing.T) {
 	}
 
 	current := targets([]change{{file: file{dst: ".agents/skills/git-get/SKILL.md"}}})
-	if err := removeStale(u, findStale(e.Home, current, clone)); err != nil {
+	if err := removeStale(u, e.Home, findStale(e.Home, current, clone)); err != nil {
 		t.Fatal(err)
 	}
 

@@ -15,8 +15,8 @@ import (
 
 // Diff previews the changes Apply would make to copied files.
 func Diff(u *ui.UI) error {
-	home := u.Env.Home
-	planned, err := plan(u.Dir, home, paths.DefaultPath(u.Env), false)
+	home := filepath.Clean(u.Env.Home)
+	planned, err := plan(u.Dir, home, paths.OldClone(u.Env), false)
 	if err != nil {
 		return err
 	}
@@ -47,7 +47,7 @@ func Diff(u *ui.UI) error {
 		unifiedDiff(out, old, string(c.data))
 	}
 	for _, f := range planned.stale {
-		old, _, err := diffContents(f.dst)
+		old, _, err := diffContents(filepath.Join(home, f.rel))
 		if err != nil {
 			return err
 		}
@@ -72,7 +72,8 @@ func diffContents(path string) (string, fs.FileMode, error) {
 	if mode&fs.ModeSymlink != 0 {
 		link, err := os.Readlink(path)
 		return "symlink to " + link + "\n", mode, err
-	} else if !mode.IsRegular() {
+	}
+	if !mode.IsRegular() {
 		return fmt.Sprintf("file type: %s\n", mode.Type()), mode, nil
 	}
 	data, err := os.ReadFile(path)
@@ -173,6 +174,6 @@ func diffLine(out *bufio.Writer, prefix byte, line string) {
 	out.WriteByte(prefix)
 	out.WriteString(line)
 	if !strings.HasSuffix(line, "\n") {
-		fmt.Fprint(out, "\n\\ No newline at end of file\n")
+		out.WriteString("\n\\ No newline at end of file\n")
 	}
 }

@@ -15,7 +15,6 @@ func TestMergePreview(t *testing.T) {
 	e := envtest.New(t)
 	e.DotDir = t.TempDir()
 	for name, data := range map[string]string{
-		"config/homebrew/Brewfile":            "",
 		"config/agents/claude/settings.jsonc": `{/* comment */ "big":9007199254740993,"fraction":1.0,}`,
 		"config/agents/claude/config.jsonc":   `{"copyOnSelect":false}`,
 		"config/agents/codex/config.toml":     "[tui]\ntheme = 'dark'\n",

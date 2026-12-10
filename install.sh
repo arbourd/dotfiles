@@ -47,8 +47,6 @@ main() {
 		brew install arbourd/tap/dot
 	fi
 
-	dot init "$@"
-
 	if [ "$brew_on_path" = false ]; then
 		line="eval \"\$($brew shellenv)\""
 		printf 'Add %s to your shell config to put brew and dot on your PATH.\n' "$line"
@@ -69,4 +67,4 @@ install_homebrew() {
 	fi
 }
 
-main "$@"
+main

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This repository automates a macOS environment. Symlink dotfiles into place. For configuration that an app rewrites, add a `dot merge` target.
+This repository automates a macOS environment. Use `dot apply` to copy dotfiles into place. For configuration that an app rewrites, add a `dot merge` target.
 
 ## Commits
 
@@ -8,35 +8,39 @@ Start each commit subject with `<scope>: `, using the directory, app, or compone
 
 ## dot
 
-Use the Go binary built from `cmd/dot` as the entry point. Keep it compatible with macOS. For command behavior, read the cobra command definitions in `internal/cli`.
+Use the Go binary built from `cmd/dot` as the entry point. Keep it compatible with macOS.
 
-`dot init` makes a blobless sparse clone at `$XDG_DATA_HOME/dotfiles`, or `~/.local/share/dotfiles` when `XDG_DATA_HOME` is unset. `DOT_DIR` points dot at another checkout, such as a full development clone. `dot update`, and `dot init` on an existing clone, reapply `repo.SparsePatterns` to sparse clones.
+For a new machine, run `install.sh`. Then run `dot apply`, `dot install`, and `dot merge` in that order. Installation reads files from apply, and merge needs the installed tools and apps.
 
-For a new machine, run `install.sh`: it installs Homebrew if missing, installs `arbourd/tap/dot`, and runs `dot init`. The release archives feed the `arbourd/tap` formula. Keep the order `init` → `link` → `install` → `merge`. Installation reads linked configuration, and merging needs installed tools and apps. Releases come from `v*` tags through GoReleaser, configured in `.goreleaser.yaml` and the `release` job in `.github/workflows/ci.yml`. Agents never push tags or publish releases.
+Set `DOT_DIR` to your checkout for local development. Run `dot diff` to preview changes before you apply them. Read [ARCHITECTURE.md](ARCHITECTURE.md) when changing the source, history, or apply rules.
+
+Dotfile changes ship in the release binary. GoReleaser builds releases from `v*` tags through the `release` job in `.github/workflows/ci.yml`. Agents never push tags or publish releases.
 
 ### Commands and targets
 
-The main command is in `cmd/dot`. `internal/cli` defines cobra commands; `targets.go` holds the install and merge targets table that drives help, completion, validation, and step order. A step is `func(ctx, *ui.UI) error`. Cobra generates completions with `dot completion fish|bash|zsh` from the targets table.
+Read the Cobra definitions in `internal/cli` for command behavior. The target table in `targets.go` drives help, completion, validation, and step order. A step is `func(ctx, *ui.UI) error`. Cobra generates completions with `dot completion fish|bash|zsh` from the targets table.
 
 Use `dot merge claude --dry-run` or `dot merge codex --dry-run` to preview each file pair with the same Go parser and merge code used for writes.
 
-When adding or changing a target, update `internal/cli/targets.go` and its implementation in `internal/install` or `internal/merge`. Wrap external install commands with `ui.SpinCmd` or `ui.Spin`; output is shown directly with `-v` and otherwise handled by the spinner.
+When adding or changing a target, update `internal/cli/targets.go` and its implementation in `internal/install` or `internal/merge`. Wrap external install commands with `ui.SpinCmd` or `ui.Spin`. Use `-v` to see their full output.
 
 Install pins live in `internal/install/pins.go`, which Renovate updates. Keep each `// renovate:` comment directly above its version const, with the commit const on the next line.
 
-### Dotfiles and sparse clones
+### Dotfiles
 
-Add or change symlinks in the link tables in `internal/link`. For a new home directory, add it to `CleanDirs` or `CleanAgentDirs`. Put runtime files under `config/`. `repo.SparsePatterns`, the allowlist of paths checked out in the managed clone, includes `config/`. `TestSparseCloneHasEveryRuntimePath` fails when a runtime path is missing from that allowlist.
+Put runtime files under `config/`. Add each new skill file and fish function to its list in `internal/apply/files.go`.
+
+Keep `config/sh/fish_plugins` to one plugin per line. Omit comments and blank lines. Fisher drops them when it rewrites the file, so apply reports a conflict on each run.
 
 Add new packages to `config/homebrew/Brewfile`. Run its bundle with `HOMEBREW_BUNDLE_NO_LOCK=1` to prevent a lockfile.
 
 ## AI agents
 
-Keep one symlink per skill in `internal/link`, so personal entries coexist with repository entries. The Antigravity `~/.gemini` paths come from Gemini CLI and remain unverified.
+The Antigravity `~/.gemini` paths come from Gemini CLI and remain unverified.
 
 Put global instructions in `config/agents/AGENTS.md` and project instructions in each project's `AGENTS.md`.
 
-Keep repository skills in `.agents/skills`, outside `dot` linking. `.claude/skills` points there and is force-added because the global gitignore excludes `.claude`.
+Keep skills for work on this repository in `.agents/skills`. The checked-in `.claude/skills` points there. The global gitignore excludes `.claude`, so Git needs a force-add for that entry.
 
 ### Agent configuration
 
