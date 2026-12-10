@@ -3,8 +3,6 @@ package link
 import (
 	"os"
 	"path/filepath"
-	"slices"
-	"strings"
 
 	"github.com/arbourd/dotfiles/internal/paths"
 	"github.com/arbourd/dotfiles/internal/ui"
@@ -12,7 +10,6 @@ import (
 
 // Paths used to link agent files, relative to HOME.
 var (
-	personaDirs  = []string{".claude/agents", ".gemini/agents", ".config/opencode/agents", ".pi/agent/prompts"}
 	skillDirs    = []string{".claude/skills", ".agents/skills"}
 	instructions = []string{".claude/AGENTS.md", ".gemini/GEMINI.md", ".codex/AGENTS.md", ".pi/agent/AGENTS.md"}
 )
@@ -31,16 +28,10 @@ func linkAgents(u *ui.UI) error {
 		return err
 	}
 
-	for _, d := range slices.Concat(personaDirs, skillDirs, []string{".codex"}) {
+	for _, d := range skillDirs {
 		if err := paths.Ensure(dir(d), 0); err != nil {
 			return err
 		}
-	}
-
-	if err := linkGlob(u, personasDir, personaDirs, func(e os.DirEntry) bool {
-		return strings.HasSuffix(e.Name(), ".md")
-	}); err != nil {
-		return err
 	}
 
 	if err := linkGlob(u, skillsDir, skillDirs, func(e os.DirEntry) bool {
@@ -52,6 +43,9 @@ func linkAgents(u *ui.UI) error {
 	}
 
 	for _, f := range instructions {
+		if err := paths.Ensure(dir(filepath.Dir(f)), 0); err != nil {
+			return err
+		}
 		if err := paths.Symlink(u, filepath.Join(u.Dir, instructionsF), home(f)); err != nil {
 			return err
 		}

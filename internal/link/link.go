@@ -21,21 +21,19 @@ var CleanDirs = []string{
 
 // CleanAgentDirs are home-relative directories scanned for stale agent links.
 var CleanAgentDirs = []string{
-	".claude", ".claude/skills", ".agents/skills", ".claude/agents", ".gemini",
-	".gemini/agents", ".config/opencode/agents", ".pi/agent", ".pi/agent/prompts", ".codex",
+	".claude", ".claude/skills", ".agents/skills", ".gemini", ".pi/agent", ".codex",
 }
 
 // Repo-relative paths that link reads beyond the single-file sources in the step tables.
 const (
 	functionsDir  = "sh/functions"
 	claudeDir     = "agents/claude"
-	personasDir   = "agents/personas"
 	skillsDir     = "agents/skills"
 	instructionsF = "agents/AGENTS.md"
 )
 
 // SourceDirs are repo-relative directories whose entries link globs into the home directory.
-var SourceDirs = []string{functionsDir, claudeDir, personasDir, skillsDir}
+var SourceDirs = []string{functionsDir, claudeDir, skillsDir}
 
 type ensure struct {
 	path string

@@ -32,7 +32,7 @@ Add new packages to `Brewfile`. Run its bundle with `HOMEBREW_BUNDLE_NO_LOCK=1` 
 
 ## AI agents
 
-Keep one symlink per persona and skill in `internal/link`, so personal entries coexist with repository entries. The Antigravity `~/.gemini` paths come from Gemini CLI and remain unverified.
+Keep one symlink per skill in `internal/link`, so personal entries coexist with repository entries. The Antigravity `~/.gemini` paths come from Gemini CLI and remain unverified.
 
 Put global instructions in `agents/AGENTS.md` and project instructions in each project's `AGENTS.md`.
 

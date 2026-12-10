@@ -152,11 +152,11 @@ func TestLinkAgentsCreatesSymlinksWithRenaming(t *testing.T) {
 	m := filepath.Join(h, "repo-mock")
 	u.Dir = m
 	a := filepath.Join(m, "agents")
-	for _, f := range []string{"AGENTS.md", "claude/CLAUDE.md", "claude/statusline.nu", "personas/helper.md", "skills/skill-a/SKILL.md", "skills/skill-b/SKILL.md", "codex/config.toml"} {
+	for _, f := range []string{"AGENTS.md", "claude/CLAUDE.md", "claude/statusline.nu", "skills/skill-a/SKILL.md", "skills/skill-b/SKILL.md", "codex/config.toml"} {
 		touch(t, filepath.Join(a, f), "")
 	}
-	// The filters must skip these: hidden entries, non-.md personas, and loose files in skills/.
-	skipped := []string{"claude/.DS_Store", "personas/notes.txt", "personas/.draft.md", "skills/README.md", "skills/.hidden/SKILL.md"}
+	// The filters must skip these: hidden entries and loose files in skills/.
+	skipped := []string{"claude/.DS_Store", "skills/README.md", "skills/.hidden/SKILL.md"}
 	for _, f := range skipped {
 		touch(t, filepath.Join(a, f), "")
 	}
@@ -173,9 +173,6 @@ func TestLinkAgentsCreatesSymlinksWithRenaming(t *testing.T) {
 		if _, err := os.Lstat(filepath.Join(h, f)); err == nil {
 			t.Errorf("%s should not be linked", f)
 		}
-	}
-	for _, dir := range []string{".claude/agents", ".gemini/agents", ".pi/agent/prompts", ".config/opencode/agents"} {
-		assertLink(t, filepath.Join(h, dir, "helper.md"), filepath.Join(a, "personas/helper.md"))
 	}
 	for _, s := range []string{"skill-a", "skill-b"} {
 		assertLink(t, filepath.Join(h, ".claude/skills", s), filepath.Join(a, "skills", s))
