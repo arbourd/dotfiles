@@ -11,31 +11,30 @@ import (
 	"github.com/arbourd/dotfiles/internal/ui"
 )
 
-// CleanDirs are home-relative directories scanned for stale dotfile links; "" is HOME.
+// CleanDirs lists where to scan for stale repo links. Paths are relative to HOME.
 var CleanDirs = []string{
 	"", ".config/fish", ".config/fish/completions", ".config/fish/functions",
 	".config/ghostty", ".config/git", ".config/nvim", ".config/zed", ".gnupg", ".local/bin",
 	".local/share/bash-completion/completions", ".ssh", ".vim", ".zsh/completions",
 	"Library/Application Support/lazygit", "Library/Application Support/nushell",
+	".claude/skills", ".agents/skills",
 }
 
-// CleanAgentDirs are home-relative directories scanned for stale agent links.
+// CleanAgentDirs lists home-relative directories scanned for stale links into agents/.
 var CleanAgentDirs = []string{
-	".claude", ".claude/skills", ".agents/skills", ".claude/agents", ".gemini",
-	".gemini/agents", ".config/opencode/agents", ".pi/agent", ".pi/agent/prompts", ".codex",
+	".claude", ".gemini", ".pi/agent", ".codex",
 }
 
 // Repo-relative paths that link reads beyond the single-file sources in the step tables.
 const (
 	functionsDir  = "sh/functions"
 	claudeDir     = "agents/claude"
-	personasDir   = "agents/personas"
-	skillsDir     = "agents/skills"
+	skillsDir     = "skills"
 	instructionsF = "agents/AGENTS.md"
 )
 
 // SourceDirs are repo-relative directories whose entries link globs into the home directory.
-var SourceDirs = []string{functionsDir, claudeDir, personasDir, skillsDir}
+var SourceDirs = []string{functionsDir, claudeDir, skillsDir}
 
 type ensure struct {
 	path string

@@ -32,7 +32,7 @@ Add new packages to `Brewfile`. Run its bundle with `HOMEBREW_BUNDLE_NO_LOCK=1` 
 
 ## AI agents
 
-Keep one symlink per persona and skill in `internal/link`, so personal entries coexist with repository entries. The Antigravity `~/.gemini` paths come from Gemini CLI and remain unverified.
+Keep one symlink per skill in `internal/link`, so personal entries coexist with repository entries. The Antigravity `~/.gemini` paths come from Gemini CLI and remain unverified.
 
 Put global instructions in `agents/AGENTS.md` and project instructions in each project's `AGENTS.md`.
 
@@ -50,9 +50,9 @@ Pin plugin marketplaces with `ref`. For Renovate matching, keep `"repo"` before 
 
 ### Vendored skills
 
-Change vendored skills upstream or through their pins in `agents/skills.json`. `agents/vendor-skills` overwrites `agents/skills/*` from each pinned `source` (`github.com/<owner>/<repo>/<path>@<commit>`).
+Change vendored skills upstream or through their pins in `skills/vendor.json`. `skills/vendor` overwrites `skills/*` from each pinned `source` (`github.com/<owner>/<repo>/<path>@<commit>`).
 
-A skill in `agents/skills/` without a `skills.json` entry is local. Edit it in place.
+A skill in `skills/` without a `vendor.json` entry is local. Edit it in place.
 
 Keep manual review for Renovate's grouped `vendored skills` PR. Preserve the `.github/workflows/skills.yml` guard: commit regenerated files only on Renovate's own same-repository `renovate/` PRs.
 

@@ -36,7 +36,7 @@
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["agents/skills.json"],
+      "managerFilePatterns": ["skills/vendor.json"],
       "matchStrings": [
         "\"source\": \"github\\.com/(?<depName>[^/\"]+/[^/\"]+)/[^@\"]+@(?<currentDigest>(?:[0-9a-f]{40}|[0-9a-f]{64}))\",\\s*\"version\": \"(?<currentValue>[^\"]+)\""
       ],
@@ -44,7 +44,7 @@
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["agents/skills.json"],
+      "managerFilePatterns": ["skills/vendor.json"],
       "matchStrings": [
         "\"source\": \"github\\.com/(?<depName>[^/\"]+/[^/\"]+)/[^@\"]+@(?<currentDigest>(?:[0-9a-f]{40}|[0-9a-f]{64}))\"\\s*\\}"
       ],
@@ -123,13 +123,13 @@
     },
     {
       "matchManagers": ["custom.regex"],
-      "matchFileNames": ["agents/skills.json"],
+      "matchFileNames": ["skills/vendor.json"],
       "groupName": "vendored skills",
       "automerge": false
     },
     {
       "description": "Update skills by version only, not digest",
-      "matchFileNames": ["agents/skills.json"],
+      "matchFileNames": ["skills/vendor.json"],
       "matchUpdateTypes": ["digest"],
       "enabled": false
     }

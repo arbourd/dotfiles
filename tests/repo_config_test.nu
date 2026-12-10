@@ -19,14 +19,13 @@ def ".claude/skills links to the repo skills" [] {
 }
 
 @test
-def "vendored skills are pinned and present in agents/skills" [] {
-    let skills = open $"($DOTFILES)/agents/skills.json" | get skills
+def "vendored skills are pinned and present in skills" [] {
+    let skills = open $"($DOTFILES)/skills/vendor.json" | get skills
     # A commit pin is immutable; a branch or tag in its place would drift silently.
     let unpinned = $skills | values | get source | where not ($it =~ '@(?:[0-9a-f]{40}|[0-9a-f]{64})$')
     assert equal $unpinned []
 
-    # Skills absent from skills.json are local and maintained here.
     for name in ($skills | columns) {
-        assert ($"($DOTFILES)/agents/skills/($name)/SKILL.md" | path exists) $"($name) not vendored"
+        assert ($"($DOTFILES)/skills/($name)/SKILL.md" | path exists) $"($name) not vendored"
     }
 }
