@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 
 	"github.com/arbourd/dotfiles/internal/env"
 	"github.com/arbourd/dotfiles/internal/paths"
@@ -92,8 +93,18 @@ func codexMarketplaces(ctx context.Context, u *ui.UI) error {
 		u.Status(ui.Skipped, "codex marketplaces: codex not installed")
 		return nil
 	}
-	// Continue local merges even when marketplace updates fail.
-	if err := u.SpinCmd(ctx, "codex marketplaces", env.Cmd{Name: "codex", Args: []string{"plugin", "marketplace", "upgrade"}}); err != nil {
+	// Codex's pinned checkout makes git print detached HEAD advice, which can stall the command.
+	count, _ := strconv.Atoi(os.Getenv("GIT_CONFIG_COUNT"))
+	cmd := env.Cmd{
+		Name: "codex",
+		Args: []string{"plugin", "marketplace", "upgrade"},
+		Env: []string{
+			"GIT_CONFIG_COUNT=" + strconv.Itoa(count+1),
+			fmt.Sprintf("GIT_CONFIG_KEY_%d=advice.detachedHead", count),
+			fmt.Sprintf("GIT_CONFIG_VALUE_%d=false", count),
+		},
+	}
+	if err := u.SpinCmd(ctx, "codex marketplaces", cmd); err != nil {
 		u.Status(ui.Warn, "codex marketplaces: update failed")
 	}
 	return nil

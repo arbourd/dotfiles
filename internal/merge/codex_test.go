@@ -48,6 +48,33 @@ func TestCodexMarketplaces(t *testing.T) {
 	}
 }
 
+func TestCodexMarketplaceUpgradeSuppressesDetachedHeadAdvice(t *testing.T) {
+	tests := []struct {
+		name  string
+		count string
+		want  []string
+	}{
+		{"unset", "", []string{"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=advice.detachedHead", "GIT_CONFIG_VALUE_0=false"}},
+		{"appends to inherited entries", "1", []string{"GIT_CONFIG_COUNT=2", "GIT_CONFIG_KEY_1=advice.detachedHead", "GIT_CONFIG_VALUE_1=false"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("GIT_CONFIG_COUNT", tt.count)
+			e := envtest.New(t)
+			e.Fake.Succeed("codex")
+			u := ui.New(e.Env, filepath.Join(e.Home, "repo"), false)
+			writeFile(t, filepath.Join(u.Dir, "agents", "codex", "config.toml"), "a = 1\n")
+
+			if err := Codex(t.Context(), u); err != nil {
+				t.Fatal(err)
+			}
+			if got := e.Fake.Calls()[0].Env; !slices.Equal(got, tt.want) {
+				t.Errorf("upgrade environment = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestCodexKeepsLiveKeysAndLayersRepoTables(t *testing.T) {
 	t.Parallel()
 	e := envtest.New(t)
