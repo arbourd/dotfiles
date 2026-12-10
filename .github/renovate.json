@@ -16,7 +16,7 @@
       "customType": "regex",
       "managerFilePatterns": ["internal/install/pins.go"],
       "matchStrings": [
-        "// renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nconst \\w+ = \"(?<currentValue>[^\"]+)\"\\nconst \\w+ = \"(?<currentDigest>[0-9a-f]{40})\""
+        "// renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nconst \\w+ = \"(?<currentValue>[^\"]+)\"\\nconst \\w+ = \"(?<currentDigest>(?:[0-9a-f]{40}|[0-9a-f]{64}))\""
       ]
     },
     {
@@ -38,7 +38,7 @@
       "customType": "regex",
       "managerFilePatterns": ["agents/skills.json"],
       "matchStrings": [
-        "\"source\": \"github\\.com/(?<depName>[^/\"]+/[^/\"]+)/[^@\"]+@(?<currentDigest>[0-9a-f]{40})\",\\s*\"version\": \"(?<currentValue>[^\"]+)\""
+        "\"source\": \"github\\.com/(?<depName>[^/\"]+/[^/\"]+)/[^@\"]+@(?<currentDigest>(?:[0-9a-f]{40}|[0-9a-f]{64}))\",\\s*\"version\": \"(?<currentValue>[^\"]+)\""
       ],
       "datasourceTemplate": "github-tags"
     },
@@ -46,7 +46,7 @@
       "customType": "regex",
       "managerFilePatterns": ["agents/skills.json"],
       "matchStrings": [
-        "\"source\": \"github\\.com/(?<depName>[^/\"]+/[^/\"]+)/[^@\"]+@(?<currentDigest>[0-9a-f]{40})\"\\s*\\}"
+        "\"source\": \"github\\.com/(?<depName>[^/\"]+/[^/\"]+)/[^@\"]+@(?<currentDigest>(?:[0-9a-f]{40}|[0-9a-f]{64}))\"\\s*\\}"
       ],
       "datasourceTemplate": "git-refs",
       "packageNameTemplate": "https://github.com/{{{depName}}}",
@@ -56,7 +56,7 @@
       "customType": "regex",
       "description": "Homebrew install script pinned to a commit",
       "managerFilePatterns": ["dot", "install.sh", "internal/install/pins.go"],
-      "matchStrings": ["Homebrew/install/(?<currentDigest>[0-9a-f]{40})/install\\.sh"],
+      "matchStrings": ["Homebrew/install/(?<currentDigest>(?:[0-9a-f]{40}|[0-9a-f]{64}))/install\\.sh"],
       "depNameTemplate": "Homebrew/install",
       "packageNameTemplate": "https://github.com/Homebrew/install",
       "currentValueTemplate": "main",
@@ -72,7 +72,7 @@
       "customType": "regex",
       "description": "Claude marketplaces without releases, pinned to a commit",
       "managerFilePatterns": ["agents/claude/settings.jsonc"],
-      "matchStrings": ["\"repo\": \"(?<depName>[^\"]+)\",\\s*\"ref\": \"(?<currentDigest>[0-9a-f]{40})\""],
+      "matchStrings": ["\"repo\": \"(?<depName>[^\"]+)\",\\s*\"ref\": \"(?<currentDigest>(?:[0-9a-f]{40}|[0-9a-f]{64}))\""],
       "packageNameTemplate": "https://github.com/{{{depName}}}",
       "currentValueTemplate": "main",
       "datasourceTemplate": "git-refs"
