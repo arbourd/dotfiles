@@ -4,8 +4,8 @@ on:
   pull_request:
     paths:
       - .github/workflows/skills.yml
-      - agents/vendor-skills
-      - agents/skills.json
+      - skills/vendor
+      - skills/vendor.json
   workflow_dispatch:
 
 permissions:
@@ -29,7 +29,7 @@ jobs:
       - uses: hustcer/setup-nu@1b8faed9a8ff673c8ce0beae243e0b72d0787241 # v3.30
 
       - name: Vendor skills
-        run: agents/vendor-skills
+        run: skills/vendor
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -40,7 +40,7 @@ jobs:
           github.event.pull_request.head.repo.full_name == github.repository &&
           startsWith(github.head_ref, 'renovate/')
         run: |
-          git add agents/skills
+          git add skills
           git diff --cached --quiet && exit 0
           git -c user.name='github-actions[bot]' -c user.email=41898282+github-actions[bot]@users.noreply.github.com \
             commit -m "Update vendored skills"
@@ -54,5 +54,5 @@ jobs:
           startsWith(github.head_ref, 'renovate/'))
         # -N so a vendored file that was never committed counts as a difference
         run: |
-          git add -N agents/skills
+          git add -N skills
           git diff --exit-code

@@ -1,7 +1,5 @@
 #!/usr/bin/env nu
-# Copies the SKILL.md files listed in skills.json into skills/.
-#
-#   vendor-skills [name...]    all skills, or just the named ones
+# Run vendor [name...] to copy skills from vendor.json. Omit names to copy all.
 #
 # Sources use github.com/<owner>/<repo>/<path>@<commit>.
 # If you omit the commit, the script records the repository's current HEAD commit.
@@ -9,7 +7,7 @@
 const DIR = path self | path dirname
 
 def main [...names: string] {
-    let manifest_path = $DIR | path join skills.json
+    let manifest_path = $DIR | path join vendor.json
     mut manifest = open $manifest_path
     let names = if ($names | is-empty) { $manifest.skills | columns | sort } else { $names }
     if ($names | is-empty) { return }
@@ -35,7 +33,7 @@ def main [...names: string] {
         } else { $source_parts.commit }
 
         let content = ^gh api $"repos/($source_parts.repo)/contents/($source_parts.file)?ref=($commit)" -H 'Accept: application/vnd.github.raw' | str trim --right --char "\n"
-        let dest = $DIR | path join skills $name SKILL.md
+        let dest = $DIR | path join $name SKILL.md
         let state = if $pinned {
             'pinned'
         } else if ($dest | path exists) and ((open --raw $dest | str trim --right --char "\n") == $content) {

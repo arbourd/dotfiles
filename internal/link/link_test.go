@@ -152,13 +152,15 @@ func TestLinkAgentsCreatesSymlinksWithRenaming(t *testing.T) {
 	m := filepath.Join(h, "repo-mock")
 	u.Dir = m
 	a := filepath.Join(m, "agents")
-	for _, f := range []string{"AGENTS.md", "claude/CLAUDE.md", "claude/statusline.nu", "skills/skill-a/SKILL.md", "skills/skill-b/SKILL.md", "codex/config.toml"} {
+	for _, f := range []string{"AGENTS.md", "claude/CLAUDE.md", "claude/statusline.nu", "codex/config.toml"} {
 		touch(t, filepath.Join(a, f), "")
 	}
-	// The filters must skip these: hidden entries and loose files in skills/.
-	skipped := []string{"claude/.DS_Store", "skills/README.md", "skills/.hidden/SKILL.md"}
+	for _, f := range []string{"skills/skill-a/SKILL.md", "skills/skill-b/SKILL.md"} {
+		touch(t, filepath.Join(m, f), "")
+	}
+	skipped := []string{"agents/claude/.DS_Store", "skills/README.md", "skills/.hidden/SKILL.md"}
 	for _, f := range skipped {
-		touch(t, filepath.Join(a, f), "")
+		touch(t, filepath.Join(m, f), "")
 	}
 	touch(t, filepath.Join(a, "claude/settings.jsonc"), "{}\n")
 	touch(t, filepath.Join(a, "claude/config.jsonc"), "{}\n")
@@ -175,8 +177,8 @@ func TestLinkAgentsCreatesSymlinksWithRenaming(t *testing.T) {
 		}
 	}
 	for _, s := range []string{"skill-a", "skill-b"} {
-		assertLink(t, filepath.Join(h, ".claude/skills", s), filepath.Join(a, "skills", s))
-		assertLink(t, filepath.Join(h, ".agents/skills", s), filepath.Join(a, "skills", s))
+		assertLink(t, filepath.Join(h, ".claude/skills", s), filepath.Join(m, "skills", s))
+		assertLink(t, filepath.Join(h, ".agents/skills", s), filepath.Join(m, "skills", s))
 	}
 	for _, f := range []string{".claude/AGENTS.md", ".gemini/GEMINI.md", ".codex/AGENTS.md", ".pi/agent/AGENTS.md"} {
 		assertLink(t, filepath.Join(h, f), filepath.Join(a, "AGENTS.md"))
@@ -187,7 +189,7 @@ func TestLinkAgentsCreatesSymlinksWithRenaming(t *testing.T) {
 		}
 		target, _ := os.Readlink(p)
 		for _, f := range skipped {
-			if target == filepath.Join(a, f) || target == filepath.Join(a, filepath.Dir(f)) && filepath.Base(filepath.Dir(f)) == ".hidden" {
+			if target == filepath.Join(m, f) || target == filepath.Join(m, filepath.Dir(f)) && filepath.Base(filepath.Dir(f)) == ".hidden" {
 				t.Errorf("%s links to %s, which the filters should skip", p, target)
 			}
 		}
@@ -282,7 +284,7 @@ func TestLinkRemovesStaleLinks(t *testing.T) {
 	touch(t, filepath.Join(m, "agents/AGENTS.md"), "")
 	stale := map[string]string{
 		".ssh/stale":         filepath.Join(m, "ssh/gone"),
-		".claude/skills/old": filepath.Join(m, "agents/skills/gone"),
+		".claude/skills/old": filepath.Join(m, "skills/gone"),
 	}
 	for rel, target := range stale {
 		p := filepath.Join(h, rel)
