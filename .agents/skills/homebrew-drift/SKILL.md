@@ -19,7 +19,7 @@ Compare the root `Brewfile` with installed formulae and casks.
 1. Run the comparison. It is read-only and prints the Brewfile it read, then two sections of `formula <name>` / `cask <name>` lines. Dependencies don't count as drift: a formula only shows under Not in Brewfile if it is a leaf you installed on request. Brewfile aliases (`kubectl` for `kubernetes-cli`) are resolved.
 
    ```bash
-   bun .agents/skills/homebrew-drift/scripts/compare.js
+   nu .agents/skills/homebrew-drift/scripts/compare.nu
    ```
 
 2. Show one table per section: name, kind, suggestion, reason.
