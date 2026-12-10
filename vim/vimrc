@@ -73,26 +73,30 @@ set showcmd
 let g:airline_powerline_fonts = 1
 " opt+delete: delete word
 inoremap <M-BS> <C-w>
-" cmd+left/right: line start/end (Ghostty sends Ctrl-A/E)
-inoremap <C-a> <Home>
-inoremap <C-e> <End>
-" opt+left/right: word motion
+" cmd+left/right: line start/end (the terminal sends Ctrl-A/E)
+noremap <C-a> <Home>
+noremap <C-e> <End>
+noremap! <C-a> <Home>
+noremap! <C-e> <End>
 " Vim sees the raw sequences: opt+backspace as ESC DEL (no Ghostty keybind),
 " opt+left/right as ESC b/f or modified arrows, and Home/End
 inoremap <Esc><Char-127> <C-w>
 inoremap <Esc><C-h> <C-w>
-inoremap <Esc>b <C-Left>
-inoremap <Esc>f <C-Right>
-inoremap <Esc>[1;3D <C-Left>
-inoremap <Esc>[1;3C <C-Right>
-" Same keys decoded as Meta; unmapped, Vim inserts â/æ
-inoremap <M-b> <C-Left>
-inoremap <M-f> <C-Right>
-inoremap <M-Left> <C-Left>
-inoremap <M-Right> <C-Right>
+" opt+left/right: word motion; unmapped Meta forms type â/æ in insert mode
+for [s:keys, s:motion, s:arrow] in [
+      \ [['<Esc>b', '<Esc>[1;3D', '<M-b>', '<M-Left>'], 'b', '<C-Left>'],
+      \ [['<Esc>f', '<Esc>[1;3C', '<M-f>', '<M-Right>'], 'w', '<C-Right>'],
+      \ ]
+  for s:key in s:keys
+    execute 'nnoremap' s:key s:motion
+    execute 'xnoremap' s:key s:motion
+    execute 'onoremap' s:key s:motion
+    execute 'noremap!' s:key s:arrow
+  endfor
+endfor
 inoremap <Esc>[1~ <Home>
 inoremap <Esc>[4~ <End>
-" Keep <Esc> snappy despite the ESC-prefixed mappings above
+" ESC-prefixed mappings use timeoutlen, while terminal key codes use ttimeoutlen.
 set timeoutlen=300 ttimeout ttimeoutlen=50
 
 " Make bg transparent (inherit parent)

@@ -43,11 +43,17 @@ o.title = true
 
 -- opt+delete: delete word
 vim.keymap.set("i", "<M-BS>", "<C-w>")
--- cmd+left/right: line start/end (Ghostty sends Ctrl-A/E)
-vim.keymap.set("i", "<C-a>", "<Home>")
-vim.keymap.set("i", "<C-e>", "<End>")
+-- cmd+left/right: line start/end (the terminal sends Ctrl-A/E)
+vim.keymap.set({ "n", "x", "o", "i", "c" }, "<C-a>", "<Home>")
+vim.keymap.set({ "n", "x", "o", "i", "c" }, "<C-e>", "<End>")
 -- opt+left/right: word motion
-vim.keymap.set("i", "<M-b>", "<C-Left>")
-vim.keymap.set("i", "<M-f>", "<C-Right>")
-vim.keymap.set("i", "<M-Left>", "<C-Left>")
-vim.keymap.set("i", "<M-Right>", "<C-Right>")
+for _, mapping in ipairs({
+  { "<M-b>", "b", "<C-Left>" },
+  { "<M-Left>", "b", "<C-Left>" },
+  { "<M-f>", "w", "<C-Right>" },
+  { "<M-Right>", "w", "<C-Right>" },
+}) do
+  local key, motion, arrow = unpack(mapping)
+  vim.keymap.set({ "n", "x", "o" }, key, motion)
+  vim.keymap.set({ "i", "c" }, key, arrow)
+end
