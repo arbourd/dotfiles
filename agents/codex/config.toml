@@ -30,7 +30,7 @@ mentions_v2 = false
 [marketplaces.agent-skills]
 source_type = "git"
 source = "https://github.com/addyosmani/agent-skills.git"
-ref = "0.6.18"
+ref = "0.6.19"
 
 [marketplaces.i-have-adhd]
 source_type = "git"
