@@ -11,6 +11,10 @@
     "git-sync": {
       "source": "github.com/arbourd/git-sync/skills/git-sync/SKILL.md@a2fe34200bacce6785860e506af4053f808d0c6a",
       "version": "v1.0.0"
+    },
+    "git-tmp": {
+      "source": "github.com/arbourd/git-tmp/skills/git-tmp/SKILL.md@5ea97c738b10103d8e7c805d624e8e805969451e5963d94f16559d8436353032",
+      "version": "v0.1.0"
     }
   }
 }
