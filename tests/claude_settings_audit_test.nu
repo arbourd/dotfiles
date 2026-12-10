@@ -19,9 +19,9 @@ def teardown [] {
 
 # Write repo and live settings in the scratch home.
 def _compare_setup [ctx: record, repo: string, live: string, config: string = '{}', claude?: string] {
-    $"($config)\n" | save -f $"($ctx.home)/repo/agents/claude/config.jsonc"
+    $"($config)\n" | save -f $"($ctx.home)/repo/config/agents/claude/config.jsonc"
     if $claude != null { $"($claude)\n" | save -f $"($ctx.home)/.claude.json" }
-    $"($repo)\n" | save -f $"($ctx.home)/repo/agents/claude/settings.jsonc"
+    $"($repo)\n" | save -f $"($ctx.home)/repo/config/agents/claude/settings.jsonc"
     $"($live)\n" | save -f $"($ctx.home)/.claude/settings.json"
 }
 

@@ -20,7 +20,7 @@ func claudeFixture(t *testing.T, repo map[string]string) (*ui.UI, *envtest.Env) 
 	e := envtest.New(t)
 	dir := t.TempDir()
 	for name, body := range repo {
-		writeFile(t, filepath.Join(dir, "agents", "claude", name), body)
+		writeFile(t, filepath.Join(dir, "config", "agents", "claude", name), body)
 	}
 	return ui.New(e.Env, dir, false), e
 }
@@ -174,8 +174,8 @@ func TestClaudeSettings(t *testing.T) {
 					t.Errorf("%s not 2-space indented with trailing newline: %q", path, data)
 				}
 			}
-			wantOut := "merged   agents/claude/settings.jsonc → ~/.claude/settings.json\n" +
-				"merged   agents/claude/config.jsonc → ~/.claude.json\n"
+			wantOut := "merged   config/agents/claude/settings.jsonc → ~/.claude/settings.json\n" +
+				"merged   config/agents/claude/config.jsonc → ~/.claude.json\n"
 			if got := e.Out.String(); got != wantOut {
 				t.Errorf("output = %q, want %q", got, wantOut)
 			}

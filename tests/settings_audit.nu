@@ -5,10 +5,10 @@ export def audit-checkout [home: string, app: string]: nothing -> string {
     let repo = $home | path join repo
     let skill = $"($app)-settings-audit"
     let skills = $repo | path join $SKILLS
-    mkdir $skills ($repo | path join agents $app) ($home | path join $".($app)")
+    mkdir $skills ($repo | path join config agents $app) ($home | path join $".($app)")
     cp -r ($DOTFILES | path join $SKILLS $skill) $skills
     cp ($DOTFILES | path join $SKILLS settings-audit.nu) $skills
-    for entry in [go.mod go.sum cmd internal Brewfile] {
+    for entry in [go.mod go.sum cmd internal config/homebrew] {
         ^ln -s ($DOTFILES | path join $entry) ($repo | path join $entry)
     }
     $skills | path join $skill scripts compare.nu

@@ -15,10 +15,10 @@ func TestMergePreview(t *testing.T) {
 	e := envtest.New(t)
 	e.DotDir = t.TempDir()
 	for name, data := range map[string]string{
-		"Brewfile":                     "",
-		"agents/claude/settings.jsonc": `{/* comment */ "big":9007199254740993,"fraction":1.0,}`,
-		"agents/claude/config.jsonc":   `{"copyOnSelect":false}`,
-		"agents/codex/config.toml":     "[tui]\ntheme = 'dark'\n",
+		"config/homebrew/Brewfile":            "",
+		"config/agents/claude/settings.jsonc": `{/* comment */ "big":9007199254740993,"fraction":1.0,}`,
+		"config/agents/claude/config.jsonc":   `{"copyOnSelect":false}`,
+		"config/agents/codex/config.toml":     "[tui]\ntheme = 'dark'\n",
 	} {
 		path := filepath.Join(e.DotDir, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -57,7 +57,7 @@ func TestMergePreview(t *testing.T) {
 		t.Fatalf("preview side effects: entries=%v err=%v calls=%v stderr=%s", entries, err, e.Fake.Lines(), e.ErrOut)
 	}
 
-	if err := os.WriteFile(filepath.Join(e.DotDir, "agents/codex/config.toml"), []byte("broken = ["), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(e.DotDir, "config/agents/codex/config.toml"), []byte("broken = ["), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	e.Out.Reset()

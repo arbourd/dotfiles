@@ -15,7 +15,7 @@ import (
 	"github.com/pelletier/go-toml/v2"
 )
 
-// Codex merges agents/codex/config.toml into ~/.codex/config.toml and syncs plugin marketplaces.
+// Codex merges config/agents/codex/config.toml into ~/.codex/config.toml and syncs plugin marketplaces.
 func Codex(ctx context.Context, u *ui.UI) error {
 	if err := codexConfig(u); err != nil {
 		return err

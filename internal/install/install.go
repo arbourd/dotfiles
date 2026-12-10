@@ -95,7 +95,7 @@ func Brew(ctx context.Context, u *ui.UI) error {
 	})
 }
 
-// Defaults applies the macOS defaults in macos/defaults.sh.
+// Defaults applies the macOS defaults in config/macos/defaults.sh.
 func Defaults(ctx context.Context, u *ui.UI) error {
 	u.Log("macOS defaults")
 	return u.SpinCmd(ctx, "macos defaults", env.Cmd{Name: filepath.Join(u.Dir, macOSScript)})
@@ -132,12 +132,12 @@ func Fisher(ctx context.Context, u *ui.UI) error {
 			Stdout: u.Env.Stdout,
 			Stderr: u.Env.Stderr,
 		}); err != nil {
-			return fmt.Errorf("restore sh/fish_plugins: %w", err)
+			return fmt.Errorf("restore %s: %w", fishPlugins, err)
 		}
 	}
 
 	// Downloading here makes a failed fetch an error; fish's `&&` only checks `source`.
-	// FisherVersion matches the fisher pin in sh/fish_plugins, which `fisher update` keeps.
+	// FisherVersion matches the fisher pin in config/sh/fish_plugins, which `fisher update` keeps.
 	script, err := fetch(ctx, FisherBaseURL+"/"+FisherCommit+"/functions/fisher.fish")
 	if err != nil {
 		return err

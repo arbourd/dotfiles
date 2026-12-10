@@ -82,7 +82,14 @@ func (a *app) ui() *ui.UI {
 	return ui.New(a.env, paths.DotfilesPath(a.env), a.verbose)
 }
 
-func (a *app) needRepo(u *ui.UI) error {
+// Repo-relative Brewfile paths that mark a complete checkout.
+const (
+	brewfile       = "config/homebrew/Brewfile"
+	legacyBrewfile = "Brewfile"
+)
+
+// needRepo checks for a Brewfile. Update and version also accept the old root-level path.
+func (a *app) needRepo(u *ui.UI, legacy bool) error {
 	fi, err := os.Stat(u.Dir)
 	if errors.Is(err, fs.ErrNotExist) || (err == nil && !fi.IsDir()) {
 		return fmt.Errorf("dotfiles not found at %s; run dot init", u.Dir)
@@ -92,20 +99,32 @@ func (a *app) needRepo(u *ui.UI) error {
 	}
 	// An empty checkout would make link repoint every link at missing files, then
 	// delete them as stale.
-	if _, err := os.Stat(filepath.Join(u.Dir, "Brewfile")); errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("dotfiles at %s are incomplete (no Brewfile); remove it and run dot init", u.Dir)
-	} else if err != nil {
-		return fmt.Errorf("check dotfiles at %s: %w", u.Dir, err)
+	files := []string{brewfile}
+	if legacy {
+		files = append(files, legacyBrewfile)
 	}
-	return nil
+	for _, f := range files {
+		_, err := os.Stat(filepath.Join(u.Dir, f))
+		if err == nil {
+			return nil
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("check dotfiles at %s: %w", u.Dir, err)
+		}
+	}
+	return fmt.Errorf("dotfiles at %s are incomplete (no Brewfile); remove it and run dot init", u.Dir)
 }
 
 // step wraps work that runs from an existing clone, warning first when it is
 // not the default one.
 func (a *app) step(fn func(ctx context.Context, u *ui.UI, args []string) error) func(*cobra.Command, []string) error {
+	return a.stepWith(false, fn)
+}
+
+func (a *app) stepWith(legacy bool, fn func(ctx context.Context, u *ui.UI, args []string) error) func(*cobra.Command, []string) error {
 	return func(cmd *cobra.Command, args []string) error {
 		u := a.ui()
-		if err := a.needRepo(u); err != nil {
+		if err := a.needRepo(u, legacy); err != nil {
 			return err
 		}
 		paths.WarnLocation(u, a.env)
@@ -179,7 +198,7 @@ func (a *app) root() *cobra.Command {
 			Use:   "update",
 			Short: "updates the dotfiles repository",
 			Args:  noArgs,
-			RunE: a.step(func(ctx context.Context, u *ui.UI, _ []string) error {
+			RunE: a.stepWith(true, func(ctx context.Context, u *ui.UI, _ []string) error {
 				return repo.Update(ctx, u)
 			}),
 		},
@@ -189,7 +208,7 @@ func (a *app) root() *cobra.Command {
 			Args:  noArgs,
 			RunE: func(cmd *cobra.Command, _ []string) error {
 				u := a.ui()
-				if err := a.needRepo(u); err != nil {
+				if err := a.needRepo(u, true); err != nil {
 					return err
 				}
 				sha, err := repo.Head(cmd.Context(), u)
@@ -251,7 +270,7 @@ func (a *app) targetCommand(name, short string, ts []Target) *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			selected, _ := selectTargets(name, ts, args)
 			u := a.ui()
-			if err := a.needRepo(u); err != nil {
+			if err := a.needRepo(u, false); err != nil {
 				return err
 			}
 			if dryRun {

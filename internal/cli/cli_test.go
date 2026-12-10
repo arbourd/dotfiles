@@ -42,7 +42,11 @@ func runDot(t *testing.T, r *recorder, args ...string) (int, *envtest.Env) {
 	t.Helper()
 	e := envtest.New(t)
 	e.DotDir = t.TempDir()
-	if err := os.WriteFile(filepath.Join(e.DotDir, "Brewfile"), nil, 0o644); err != nil {
+	brewfile := filepath.Join(e.DotDir, "config", "homebrew", "Brewfile")
+	if err := os.MkdirAll(filepath.Dir(brewfile), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(brewfile, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	ts := Targets{
@@ -211,6 +215,24 @@ func TestRepoCommandsRefuseIncompleteClone(t *testing.T) {
 		}
 		if len(r.ran) != 0 {
 			t.Errorf("%s: ran %v", cmd, r.ran)
+		}
+	}
+}
+
+// Update must accept the root Brewfile so it can apply the new sparse patterns.
+func TestLegacyCloneAllowsOnlyUpdateAndVersion(t *testing.T) {
+	t.Parallel()
+	for cmd, allowed := range map[string]bool{"link": false, "install": false, "merge": false, "update": true, "version": true} {
+		r := &recorder{}
+		e := envtest.New(t)
+		e.Fake.Succeed("git")
+		e.DotDir = t.TempDir()
+		if err := os.WriteFile(filepath.Join(e.DotDir, "Brewfile"), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		run(context.Background(), e.Env, "1.2.3", Targets{Install: r.targets("install", "brew"), Merge: r.targets("merge", "rex")}, []string{cmd})
+		if refused := strings.Contains(e.ErrOut.String(), "incomplete (no Brewfile)"); refused == allowed {
+			t.Errorf("%s: refused = %v, want %v; stderr %q", cmd, refused, !allowed, e.ErrOut)
 		}
 	}
 }

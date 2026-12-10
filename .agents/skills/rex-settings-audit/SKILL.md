@@ -22,7 +22,7 @@ Read the installed version with `defaults read /Applications/Rex.app/Contents/In
 
 Use a default only if the docs state it or the user confirms it in a fresh install. If neither source confirms it, keep the repo line and its comment and say what evidence is missing.
 
-Get approval before editing `rex/defaults.sh`. Fix missing or stale comments, drop values that match their defaults, and ask before replacing deprecated, removed, or renamed keys. Keep one `defaults write` line per key, sorted by key, with `# Default: <value>` directly above it. Use `unset` if the default is unset. Match the live type with `-string`, `-bool`, `-int`, or `-float`.
+Get approval before editing `config/rex/defaults.sh`. Fix missing or stale comments, drop values that match their defaults, and ask before replacing deprecated, removed, or renamed keys. Keep one `defaults write` line per key, sorted by key, with `# Default: <value>` directly above it. Use `unset` if the default is unset. Match the live type with `-string`, `-bool`, `-int`, or `-float`.
 
 ## Report and apply
 

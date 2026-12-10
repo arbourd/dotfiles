@@ -20,17 +20,17 @@ var CleanDirs = []string{
 	".claude/skills", ".agents/skills",
 }
 
-// CleanAgentDirs lists home-relative directories scanned for stale links into agents/.
+// CleanAgentDirs lists home-relative agent directories scanned for stale links into the repo.
 var CleanAgentDirs = []string{
 	".claude", ".gemini", ".pi/agent", ".codex",
 }
 
 // Repo-relative paths that link reads beyond the single-file sources in the step tables.
 const (
-	functionsDir  = "sh/functions"
-	claudeDir     = "agents/claude"
-	skillsDir     = "skills"
-	instructionsF = "agents/AGENTS.md"
+	functionsDir  = "config/sh/functions"
+	claudeDir     = "config/agents/claude"
+	skillsDir     = "config/skills"
+	instructionsF = "config/agents/AGENTS.md"
 )
 
 // SourceDirs are repo-relative directories whose entries link globs into the home directory.
@@ -54,34 +54,34 @@ func ln(src, link string) step              { return step{entry: &entry{src, lin
 // The split places the fish functions glob between the two step tables.
 var dotfileStepsA = []step{
 	mk(".config/fish/private.fish", 0o600),
-	ln("sh/.shrc", ".bash_profile"),
-	ln("sh/.shrc", ".bashrc"),
-	ln("sh/.shrc", ".zshrc"),
-	ln("sh/config.fish", ".config/fish/config.fish"),
-	ln("sh/fish_plugins", ".config/fish/fish_plugins"),
+	ln("config/sh/.shrc", ".bash_profile"),
+	ln("config/sh/.shrc", ".bashrc"),
+	ln("config/sh/.shrc", ".zshrc"),
+	ln("config/sh/config.fish", ".config/fish/config.fish"),
+	ln("config/sh/fish_plugins", ".config/fish/fish_plugins"),
 	mk("Library/Application Support/nushell/", 0),
-	ln("sh/config.nu", "Library/Application Support/nushell/config.nu"),
+	ln("config/sh/config.nu", "Library/Application Support/nushell/config.nu"),
 	mk(".config/fish/functions/", 0),
 }
 
 var dotfileStepsB = []step{
 	mk(".config/ghostty/", 0),
-	ln("ghostty/config", ".config/ghostty/config"),
+	ln("config/ghostty/config", ".config/ghostty/config"),
 	mk(".config/git/private", 0o600),
-	ln("git/config", ".config/git/config"),
-	ln("git/gitignore", ".config/git/gitignore"),
+	ln("config/git/config", ".config/git/config"),
+	ln("config/git/gitignore", ".config/git/gitignore"),
 	mk("Library/Application Support/lazygit/", 0),
-	ln("lazygit/config.yml", "Library/Application Support/lazygit/config.yml"),
+	ln("config/lazygit/config.yml", "Library/Application Support/lazygit/config.yml"),
 	mk(".gnupg/", 0o700),
-	ln("gpg/gpg-agent.conf", ".gnupg/gpg-agent.conf"),
+	ln("config/gpg/gpg-agent.conf", ".gnupg/gpg-agent.conf"),
 	mk(".config/nvim/", 0),
-	ln("nvim/init.lua", ".config/nvim/init.lua"),
+	ln("config/nvim/init.lua", ".config/nvim/init.lua"),
 	mk(".ssh/", 0o700), // what ssh-keygen creates
-	ln("ssh/config", ".ssh/config"),
+	ln("config/ssh/config", ".ssh/config"),
 	mk(".vim/", 0),
-	ln("vim/vimrc", ".vim/vimrc"),
+	ln("config/vim/vimrc", ".vim/vimrc"),
 	mk(".config/zed/", 0),
-	ln("zed/settings.json", ".config/zed/settings.json"),
+	ln("config/zed/settings.json", ".config/zed/settings.json"),
 }
 
 // Link creates dotfile and agent symlinks, then removes stale links.
@@ -124,7 +124,8 @@ func Clean(_ context.Context, u *ui.UI) error {
 		return err
 	}
 	u.Log("Cleaning stale agent dotfile symlinks")
-	return paths.CleanDir(u, u.Dir+"/agents/", homeJoin(u, CleanAgentDirs)...)
+	// Use the repo root to catch stale links to both agents/ and config/agents/.
+	return paths.CleanDir(u, u.Dir+"/", homeJoin(u, CleanAgentDirs)...)
 }
 
 func homeJoin(u *ui.UI, rel []string) []string {

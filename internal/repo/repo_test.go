@@ -40,11 +40,12 @@ func newFixture(t *testing.T) fixture {
 	root := t.TempDir()
 	src := filepath.Join(root, "src")
 	files := []string{
-		"Brewfile", "macos/defaults.sh", "sh/.shrc", "git/config", "agents/AGENTS.md", "agents/claude/settings.jsonc",
+		"config/homebrew/Brewfile", "config/macos/defaults.sh", "config/sh/.shrc", "config/git/config",
+		"config/agents/AGENTS.md", "config/agents/claude/settings.jsonc",
 		"cmd/dot/main.go", "internal/repo/repo.go", "go.mod", "go.sum", ".goreleaser.yaml",
 		"install.sh", "README.md", "LICENSE", "AGENTS.md", "SPEC.md", ".gitignore",
 		"tests/repo_config_test.nu", ".github/workflows/ci.yml", ".agents/skills/x/SKILL.md", ".claude/skills",
-		"skills/vendor.json", "skills/vendor", "skills/x/SKILL.md", "newdir/file",
+		"scripts/vendor-skills.json", "scripts/vendor-skills", "config/skills/x/SKILL.md", "newdir/file",
 	}
 	for _, f := range files {
 		p := filepath.Join(src, f)
@@ -111,7 +112,10 @@ func TestInitFreshCloneIsSparse(t *testing.T) {
 	}
 }
 
-var runtimeFiles = []string{"Brewfile", "agents/AGENTS.md", "agents/claude/settings.jsonc", "git/config", "macos/defaults.sh", "sh/.shrc", "skills/x/SKILL.md"}
+var runtimeFiles = []string{
+	"config/agents/AGENTS.md", "config/agents/claude/settings.jsonc", "config/git/config",
+	"config/homebrew/Brewfile", "config/macos/defaults.sh", "config/sh/.shrc", "config/skills/x/SKILL.md",
+}
 
 func checkedOut(t *testing.T, dir string) []string {
 	t.Helper()
@@ -154,6 +158,23 @@ func TestUpdateReappliesPatternsToSparseClone(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(u.Dir, "newdir", "file")); err != nil {
 		t.Errorf("update did not check out the newly allowlisted folder: %v", err)
+	}
+}
+
+func TestInitReappliesPatternsToExistingSparseClone(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	u, e := realUI(t, "")
+	u.Dir = filepath.Join(e.Home, "dotfiles")
+	if err := initFrom(context.Background(), u, f.url, SparsePatterns); err != nil {
+		t.Fatalf("init: %v\n%s", err, e.ErrOut)
+	}
+
+	if err := initFrom(context.Background(), u, f.url, append(slices.Clone(SparsePatterns), "/newdir/")); err != nil {
+		t.Fatalf("second init: %v\n%s", err, e.ErrOut)
+	}
+	if _, err := os.Stat(filepath.Join(u.Dir, "newdir", "file")); err != nil {
+		t.Errorf("init did not check out the newly allowlisted folder: %v", err)
 	}
 }
 
@@ -231,12 +252,16 @@ func TestInitCommands(t *testing.T) {
 		},
 		"existing target pulls": {
 			exists: true,
-			want:   func(dir, _ string) []string { return []string{"git -C " + dir + " pull"} },
+			want: func(dir, _ string) []string {
+				return []string{"git -C " + dir + " pull", "git -C " + dir + " config --bool --get core.sparseCheckout"}
+			},
 		},
 		"existing target verbose": {
 			exists:  true,
 			verbose: true,
-			want:    func(dir, _ string) []string { return []string{"git -C " + dir + " pull -v"} },
+			want: func(dir, _ string) []string {
+				return []string{"git -C " + dir + " pull -v", "git -C " + dir + " config --bool --get core.sparseCheckout"}
+			},
 		},
 	}
 	for name, tt := range tests {
@@ -403,7 +428,8 @@ func TestInitPullsThroughSymlinkToClone(t *testing.T) {
 	if err := Init(context.Background(), u); err != nil {
 		t.Fatal(err)
 	}
-	if got := e.Fake.Lines(); !slices.Equal(got, []string{"git -C " + dir + " pull"}) {
+	want := []string{"git -C " + dir + " pull", "git -C " + dir + " config --bool --get core.sparseCheckout"}
+	if got := e.Fake.Lines(); !slices.Equal(got, want) {
 		t.Errorf("commands = %q", got)
 	}
 }

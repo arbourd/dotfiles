@@ -33,7 +33,7 @@ func TestCodexMarketplaces(t *testing.T) {
 			t.Parallel()
 			e := envtest.New(t)
 			u := ui.New(e.Env, filepath.Join(e.Home, "repo"), false)
-			writeFile(t, filepath.Join(u.Dir, "agents", "codex", "config.toml"), "a = 1\n")
+			writeFile(t, filepath.Join(u.Dir, "config", "agents", "codex", "config.toml"), "a = 1\n")
 			tt.setup(e)
 			if err := Codex(t.Context(), u); err != nil {
 				t.Fatalf("err = %v, want nil", err)
@@ -63,7 +63,7 @@ func TestCodexMarketplaceUpgradeSuppressesDetachedHeadAdvice(t *testing.T) {
 			e := envtest.New(t)
 			e.Fake.Succeed("codex")
 			u := ui.New(e.Env, filepath.Join(e.Home, "repo"), false)
-			writeFile(t, filepath.Join(u.Dir, "agents", "codex", "config.toml"), "a = 1\n")
+			writeFile(t, filepath.Join(u.Dir, "config", "agents", "codex", "config.toml"), "a = 1\n")
 
 			if err := Codex(t.Context(), u); err != nil {
 				t.Fatal(err)
@@ -79,7 +79,7 @@ func TestCodexKeepsLiveKeysAndLayersRepoTables(t *testing.T) {
 	t.Parallel()
 	e := envtest.New(t)
 	u := ui.New(e.Env, filepath.Join(e.Home, "repo"), false)
-	repo := filepath.Join(u.Dir, "agents", "codex", "config.toml")
+	repo := filepath.Join(u.Dir, "config", "agents", "codex", "config.toml")
 	live := filepath.Join(e.Home, ".codex", "config.toml")
 	writeFile(t, repo, "[marketplaces.demo]\nsource_type = \"git\"\nref = \"v2\"\n")
 	writeFile(t, live, "model = \"local-model\"\n\n[marketplaces.demo]\nref = \"v1\"\nextra = 1\n\n[projects.\"/tmp/x\"]\ntrust_level = \"trusted\"\n")
@@ -102,7 +102,7 @@ func TestCodexKeepsLiveKeysAndLayersRepoTables(t *testing.T) {
 	if fi, err := os.Stat(live); err != nil || fi.Mode().Perm() != 0o600 {
 		t.Fatalf("mode = %v, err = %v; want 0600", fi, err)
 	}
-	if got, want := e.Out.String(), "merged   agents/codex/config.toml → ~/.codex/config.toml\n"; !strings.HasPrefix(got, want) {
+	if got, want := e.Out.String(), "merged   config/agents/codex/config.toml → ~/.codex/config.toml\n"; !strings.HasPrefix(got, want) {
 		t.Fatalf("status = %q, want prefix %q", got, want)
 	}
 }
@@ -111,7 +111,7 @@ func TestPreviewCodexKeepsLiveInput(t *testing.T) {
 	t.Parallel()
 	e := envtest.New(t)
 	u := ui.New(e.Env, filepath.Join(e.Home, "repo"), false)
-	writeFile(t, filepath.Join(u.Dir, "agents", "codex", "config.toml"), "[marketplaces.demo]\nref = \"v2\"\n")
+	writeFile(t, filepath.Join(u.Dir, "config", "agents", "codex", "config.toml"), "[marketplaces.demo]\nref = \"v2\"\n")
 	writeFile(t, filepath.Join(e.Home, ".codex", "config.toml"), "[marketplaces.demo]\nref = \"v1\"\n")
 
 	files, err := PreviewCodex(u)
@@ -134,7 +134,7 @@ func TestCodexKeepsMalformedConfigPrivate(t *testing.T) {
 	e := envtest.New(t)
 	u := ui.New(e.Env, filepath.Join(e.Home, "repo"), false)
 	live := filepath.Join(e.Home, ".codex", "config.toml")
-	writeFile(t, filepath.Join(u.Dir, "agents", "codex", "config.toml"), "a = 1\n")
+	writeFile(t, filepath.Join(u.Dir, "config", "agents", "codex", "config.toml"), "a = 1\n")
 	writeFile(t, live, "a = [\n")
 	if err := os.Chmod(live, 0o644); err != nil {
 		t.Fatal(err)
@@ -152,7 +152,7 @@ func TestCodexCreatesConfigWhenMissing(t *testing.T) {
 	t.Parallel()
 	e := envtest.New(t)
 	u := ui.New(e.Env, filepath.Join(e.Home, "repo"), false)
-	repo := filepath.Join(u.Dir, "agents", "codex", "config.toml")
+	repo := filepath.Join(u.Dir, "config", "agents", "codex", "config.toml")
 	writeFile(t, repo, "[plugins.\"a@b\"]\nenabled = true\n")
 
 	if err := Codex(context.Background(), u); err != nil {
@@ -178,7 +178,7 @@ func TestCodexMergesRealRepoConfigOverMachineValues(t *testing.T) {
 	}
 	got := readConfig(t, live)
 	// The repo file is read, not pinned: every repo value must win, and live-only keys must stay.
-	b, err := os.ReadFile(filepath.Join(root, "agents", "codex", "config.toml"))
+	b, err := os.ReadFile(filepath.Join(root, "config", "agents", "codex", "config.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +239,7 @@ func TestCodexStopsWhenWriteFails(t *testing.T) {
 	t.Parallel()
 	e := envtest.New(t)
 	u := ui.New(e.Env, filepath.Join(e.Home, "repo"), false)
-	writeFile(t, filepath.Join(u.Dir, "agents", "codex", "config.toml"), "a = 1\n")
+	writeFile(t, filepath.Join(u.Dir, "config", "agents", "codex", "config.toml"), "a = 1\n")
 	dir := filepath.Join(e.Home, ".codex")
 	if err := os.Mkdir(dir, 0o500); err != nil {
 		t.Fatal(err)

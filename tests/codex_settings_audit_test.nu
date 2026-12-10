@@ -16,7 +16,7 @@ def teardown [] {
 }
 
 def _compare [ctx: record, repo: string, live: string]: nothing -> record {
-    $"($repo)\n" | save -f $"($ctx.home)/repo/agents/codex/config.toml"
+    $"($repo)\n" | save -f $"($ctx.home)/repo/config/agents/codex/config.toml"
     $"($live)\n" | save -f $"($ctx.home)/.codex/config.toml"
     let r = run-audit $ctx.home $ctx.script
     {status: $r.exit_code, output: ($r.stdout | str trim)}

@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # claude-settings-audit
 
-Compare `agents/claude/settings.jsonc` with `~/.claude/settings.json` and `agents/claude/config.jsonc` with `~/.claude.json`.
+Compare `config/agents/claude/settings.jsonc` with `~/.claude/settings.json` and `config/agents/claude/config.jsonc` with `~/.claude.json`.
 
 ## Rules
 
