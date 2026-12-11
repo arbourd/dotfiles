@@ -9,14 +9,13 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/arbourd/dotfiles/internal/paths"
 	"github.com/arbourd/dotfiles/internal/ui"
 )
 
-// Diff previews the changes Apply would make to copied files.
+// Diff shows file changes, conflicts, and removals without writing to disk.
 func Diff(u *ui.UI) error {
 	home := filepath.Clean(u.Env.Home)
-	planned, err := plan(u.Dir, home, paths.OldClone(u.Env), false)
+	planned, err := plan(u.Dir, home, oldClonePath(u.Env), false)
 	if err != nil {
 		return err
 	}

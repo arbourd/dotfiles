@@ -13,7 +13,6 @@ import (
 	"strings"
 
 	"github.com/arbourd/dotfiles/internal/history"
-	"github.com/arbourd/dotfiles/internal/paths"
 	"github.com/arbourd/dotfiles/internal/ui"
 )
 
@@ -26,7 +25,6 @@ const (
 	conflict
 )
 
-// A change is one file and what Apply does with it.
 type change struct {
 	file
 	data   []byte
@@ -38,11 +36,10 @@ type applyPlan struct {
 	stale   []staleFile
 }
 
-// Apply copies every file whose home copy is missing, unchanged since dot shipped it,
-// or a link into the old clone. It reports other differences as conflicts, which
-// force overwrites, and then removes stale files.
+// Apply updates managed dotfiles and removes retired copies and links.
+// It reports conflicts unless force is set.
 func Apply(u *ui.UI, force bool) error {
-	home, oldClone := filepath.Clean(u.Env.Home), paths.OldClone(u.Env)
+	home, oldClone := filepath.Clean(u.Env.Home), oldClonePath(u.Env)
 	planned, err := plan(u.Dir, home, oldClone, force)
 	if err != nil {
 		return err
@@ -71,8 +68,7 @@ func Apply(u *ui.UI, force bool) error {
 	}
 
 	for name, mode := range touches {
-		// Join would drop the trailing slash that marks a directory.
-		if err := paths.Ensure(home+"/"+name, mode); err != nil {
+		if err := touch(home+"/"+name, mode); err != nil {
 			return err
 		}
 	}
@@ -86,8 +82,35 @@ func Apply(u *ui.UI, force bool) error {
 	return nil
 }
 
-// plan decides what Apply does with each file without changing anything.
-// home must be clean.
+// touch creates path and its parents. A trailing slash makes path a directory.
+// An existing path keeps its contents and gets mode unless it is a symlink.
+// Unlike Unix touch, this function does not update the modification time.
+func touch(path string, mode fs.FileMode) error {
+	clean := filepath.Clean(path)
+	if err := os.MkdirAll(filepath.Dir(clean), 0o755); err != nil {
+		return err
+	}
+	// Create with mode, so a private path is never briefly readable by others.
+	if strings.HasSuffix(path, "/") {
+		if err := os.Mkdir(clean, mode); err != nil && !errors.Is(err, fs.ErrExist) {
+			return err
+		}
+	} else if f, err := os.OpenFile(clean, os.O_CREATE|os.O_WRONLY, mode); err != nil {
+		return err
+	} else if err := f.Close(); err != nil {
+		return err
+	}
+	fi, err := os.Lstat(clean)
+	if err != nil {
+		return err
+	}
+	if fi.Mode()&fs.ModeSymlink != 0 {
+		return nil
+	}
+	return os.Chmod(clean, mode)
+}
+
+// plan requires a home path normalized by filepath.Clean.
 func plan(dir, home, oldClone string, force bool) (applyPlan, error) {
 	files := sourceFiles()
 	changes := make([]change, 0, len(files))
@@ -96,12 +119,9 @@ func plan(dir, home, oldClone string, force bool) (applyPlan, error) {
 		if err != nil {
 			return applyPlan{}, err
 		}
-		a, err := decide(f, home, data, oldClone)
+		a, err := decide(f, home, data, oldClone, force)
 		if err != nil {
 			return applyPlan{}, fmt.Errorf("plan %s: %w", f.dst, err)
-		}
-		if a == conflict && force {
-			a = write
 		}
 		changes = append(changes, change{file: f, data: data, action: a})
 	}
@@ -109,8 +129,7 @@ func plan(dir, home, oldClone string, force bool) (applyPlan, error) {
 	return applyPlan{changes: changes, stale: stale}, nil
 }
 
-// decide keeps exact matches, writes missing files, mode repairs, shipped versions, and clone links, and flags other differences.
-func decide(f file, home string, data []byte, oldClone string) (action, error) {
+func decide(f file, home string, data []byte, oldClone string, force bool) (action, error) {
 	dst := filepath.Join(home, f.dst)
 	info, err := os.Lstat(dst)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -122,13 +141,10 @@ func decide(f file, home string, data []byte, oldClone string) (action, error) {
 	if err != nil {
 		return keep, err
 	}
-	if info.Mode()&fs.ModeSymlink != 0 {
-		if isCloneLink(dst, oldClone) {
+	if !info.Mode().IsRegular() {
+		if force || isCloneLink(dst, oldClone) {
 			return write, nil
 		}
-		return conflict, nil
-	}
-	if !info.Mode().IsRegular() {
 		return conflict, nil
 	}
 
@@ -140,48 +156,24 @@ func decide(f file, home string, data []byte, oldClone string) (action, error) {
 	switch {
 	case same && info.Mode().Perm() == f.mode:
 		return keep, nil
-	case same, history.Known(f.src, sha256.Sum256(have)):
+	case force, same, history.Known(f.src, sha256.Sum256(have)):
 		return write, nil
 	default:
 		return conflict, nil
 	}
 }
 
-// isCloneLink reports whether path is a symlink into the old clone.
-func isCloneLink(path, oldClone string) bool {
-	target, err := os.Readlink(path)
-	if err != nil {
-		return false
-	}
-	if !filepath.IsAbs(target) {
-		target = filepath.Join(filepath.Dir(path), target)
-	}
-	return strings.HasPrefix(filepath.Clean(target), oldClone+string(filepath.Separator))
-}
-
-// cloneParent returns the highest directory between home and dst that is a link
-// into the old clone, or "" when there is none.
-func cloneParent(home, dst, oldClone string) string {
-	found := ""
-	for dir := filepath.Dir(dst); len(dir) > len(home); dir = filepath.Dir(dir) {
-		if isCloneLink(dir, oldClone) {
-			found = dir
-		}
-	}
-	return found
-}
-
-// writeFile replaces dst with data atomically, so a failed write leaves the old file.
 func writeFile(dst string, data []byte, mode, parentMode fs.FileMode) error {
 	dir := filepath.Dir(dst)
 	if err := os.MkdirAll(dir, parentMode); err != nil {
 		return err
 	}
+	// Stage the file in the destination directory so the rename is atomic.
 	f, err := os.CreateTemp(dir, ".dot-*")
 	if err != nil {
 		return err
 	}
-	defer os.Remove(f.Name()) // fails harmlessly after the rename
+	defer os.Remove(f.Name())
 	_, err = f.Write(data)
 	if err := errors.Join(err, f.Chmod(mode), f.Close()); err != nil {
 		return err
@@ -189,11 +181,10 @@ func writeFile(dst string, data []byte, mode, parentMode fs.FileMode) error {
 	return os.Rename(f.Name(), dst)
 }
 
-// targets returns the home paths that dot manages.
 func targets(changes []change) map[string]bool {
-	paths := make(map[string]bool, len(changes))
+	set := make(map[string]bool, len(changes))
 	for _, c := range changes {
-		paths[strings.ToLower(c.dst)] = true
+		set[strings.ToLower(c.dst)] = true
 	}
-	return paths
+	return set
 }

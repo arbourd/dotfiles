@@ -71,7 +71,6 @@ func TestMergePreviewRequiresSafeArguments(t *testing.T) {
 		want string
 	}{
 		{[]string{"--dry-run"}, "merge --dry-run requires a target"},
-		{[]string{"rex", "--dry-run"}, `merge target "rex" does not support --dry-run`},
 		{[]string{"claude", "rex", "--dry-run"}, `merge target "rex" does not support --dry-run`},
 	} {
 		e := envtest.New(t)

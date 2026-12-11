@@ -98,7 +98,7 @@ jobs:
       - if: ${{ matrix.job == 'config' }}
         name: Apply and install configuration
         run: |
-          DOT_DIR=$PWD bin/dot apply
+          DOT_DIR=$PWD bin/dot apply --force
           DOT_DIR=$PWD bin/dot install defaults fisher vim
 
   lint:

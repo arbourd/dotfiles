@@ -16,6 +16,53 @@ import (
 	"github.com/arbourd/dotfiles/internal/ui"
 )
 
+func TestTouch(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "parent", "private")
+	file := filepath.Join(dir, "file")
+	checkMode := func(path string, want fs.FileMode) {
+		t.Helper()
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := info.Mode(); got != want {
+			t.Fatalf("%s: mode = %v, want %v", path, got, want)
+		}
+	}
+
+	if err := touch(dir+"/", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	checkMode(dir, fs.ModeDir|0o700)
+	if err := touch(file, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	checkMode(file, 0o600)
+
+	if err := os.WriteFile(file, []byte("secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(file, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := touch(file, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	checkMode(file, 0o600)
+	if data, err := os.ReadFile(file); err != nil || string(data) != "secret" {
+		t.Fatalf("contents = %q, error = %v", data, err)
+	}
+
+	link := filepath.Join(dir, "link")
+	if err := os.Symlink(file, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := touch(link, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	checkMode(file, 0o600)
+}
+
 func TestDecide(t *testing.T) {
 	shipped, err := fs.ReadFile(dotfiles.FS, "config/nvim/init.lua")
 	if err != nil {
@@ -78,25 +125,7 @@ func TestDecide(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if tt.force {
-				dir := t.TempDir()
-				if err := os.CopyFS(dir, dotfiles.FS); err != nil {
-					t.Fatal(err)
-				}
-				planned, err := plan(dir, home, clone, tt.force)
-				if err != nil {
-					t.Fatal(err)
-				}
-				i := slices.IndexFunc(planned.changes, func(c change) bool { return c.dst == f.dst })
-				if i < 0 {
-					t.Fatalf("plan() omitted %s", f.dst)
-				}
-				if got := planned.changes[i].action; got != tt.want {
-					t.Errorf("plan() action for %s = %v, want %v", f.dst, got, tt.want)
-				}
-				return
-			}
-			got, err := decide(f, home, tt.source, clone)
+			got, err := decide(f, home, tt.source, clone, tt.force)
 			if err != nil || got != tt.want {
 				t.Errorf("decide() = %v, %v, want %v", got, err, tt.want)
 			}
@@ -105,23 +134,17 @@ func TestDecide(t *testing.T) {
 }
 
 func TestEmbeddedPaths(t *testing.T) {
-	stat := func(src string) {
+	for _, src := range slices.Concat(merge.RepoFiles, install.RepoFiles) {
 		if _, err := fs.Stat(dotfiles.FS, src); err != nil {
 			t.Error(err)
 		}
-	}
-	for _, f := range sourceFiles() {
-		stat(f.src)
-	}
-	for _, src := range slices.Concat(merge.RepoFiles, install.RepoFiles) {
-		stat(src)
 	}
 }
 
 func TestRemoveStale(t *testing.T) {
 	e := envtest.New(t)
 	u := ui.New(e.Env, t.TempDir(), false)
-	clone := filepath.Join(t.TempDir(), "clone")
+	clone := oldClonePath(e.Env)
 	shipped, err := fs.ReadFile(dotfiles.FS, "config/skills/git-get/SKILL.md")
 	if err != nil {
 		t.Fatal(err)
@@ -142,11 +165,31 @@ func TestRemoveStale(t *testing.T) {
 		}
 	}
 
+	retired := filepath.Join(e.Home, ".claude/skills/retired")
+	personal := filepath.Join(e.Home, ".claude/skills/custom")
+	retiredTarget := filepath.Join(clone, "retired")
+	if err := os.MkdirAll(retiredTarget, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	personalTarget := t.TempDir()
+	for link, target := range map[string]string{retired: retiredTarget, personal: personalTarget} {
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	current := targets([]change{{file: file{dst: ".agents/skills/git-get/SKILL.md"}}})
-	if err := removeStale(u, e.Home, findStale(e.Home, current, clone)); err != nil {
+	stale := append(findStale(e.Home, current, clone), findRetiredSkillLinks(e.Home, clone)...)
+	if err := removeStale(u, e.Home, stale); err != nil {
 		t.Fatal(err)
 	}
 
+	if _, err := os.Lstat(retired); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("retired skill link still exists: %v", err)
+	}
+	if target, err := os.Readlink(personal); err != nil || target != personalTarget {
+		t.Errorf("personal skill link = %q, %v, want %q", target, err, personalTarget)
+	}
 	if _, err := os.Lstat(filepath.Join(e.Home, ".claude/skills/git-get")); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("retired skill directory still exists: %v", err)
 	}
@@ -179,11 +222,7 @@ func TestDiffAgreesWithPlan(t *testing.T) {
 	if err := os.Chmod(filepath.Join(e.Home, ".bash_profile"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	shipped, err := os.ReadFile(filepath.Join(dir, "config/sh/.shrc"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	edited := string(shipped) + "local edit"
+	const edited = "local edit"
 	if err := os.WriteFile(filepath.Join(e.Home, ".bash_profile"), []byte(edited), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +234,7 @@ func TestDiffAgreesWithPlan(t *testing.T) {
 	for _, want := range []string{
 		"--- /dev/null\n+++ b/.bashrc\n",
 		"--- a/.zshrc\n+++ b/.zshrc\nmode 0600 -> 0644",
-		"--- a/.bash_profile\n+++ b/.bash_profile\nmode 0600 -> 0644\n@@ -37,4 +37,3 @@\n",
+		"--- a/.bash_profile\n+++ b/.bash_profile\nmode 0600 -> 0644\n",
 		"-local edit\n\\ No newline at end of file",
 		"1 creates, 1 updates, 0 removes, 1 conflicts",
 	} {

@@ -10,7 +10,7 @@ import (
 	"github.com/arbourd/dotfiles/internal/env"
 )
 
-// version and commit are set at build time with -ldflags "-X main.version=... -X main.commit=...".
+// Release builds set version and commit through linker flags.
 var (
 	version = "dev"
 	commit  = "unknown"

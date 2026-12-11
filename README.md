@@ -4,11 +4,13 @@ Set up and maintain a macOS environment with `dot`.
 
 ## Installation
 
-Install Homebrew and `dot` with the setup script.
+Install `dot` with Homebrew.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/arbourd/dotfiles/main/install.sh | sh
+brew install arbourd/tap/dot
 ```
+
+[Homebrew installation guide](https://docs.brew.sh/Installation)
 
 Then copy the dotfiles, install packages, and merge application configuration.
 

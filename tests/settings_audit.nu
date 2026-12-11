@@ -11,7 +11,7 @@ export def audit-checkout [home: string, app: string]: nothing -> string {
     for entry in [go.mod go.sum cmd internal embed.go] {
         ^ln -s ($DOTFILES | path join $entry) ($repo | path join $entry)
     }
-    # Go needs real files to build the embedded source.
+    # go:embed rejects symlinks, so copy the embedded files.
     let embedded = do { cd $DOTFILES; ^go list -json . | from json | get EmbedFiles }
     for entry in $embedded {
         let dest = $repo | path join $entry

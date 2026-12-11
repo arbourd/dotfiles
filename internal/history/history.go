@@ -23,12 +23,12 @@ func init() {
 	}
 }
 
-// Known reports whether dot shipped sum for path.
+// Known reports whether sum matches a recorded hash for the repository path.
 func Known(path string, sum [sha256.Size]byte) bool {
 	return slices.Contains(byPath[path], hex.EncodeToString(sum[:]))
 }
 
-// Paths returns the repository paths dot shipped in path order.
+// Paths returns the recorded repository paths in sorted order.
 func Paths() []string {
 	return slices.Sorted(maps.Keys(byPath))
 }

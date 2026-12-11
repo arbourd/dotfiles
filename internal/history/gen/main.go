@@ -1,5 +1,5 @@
-// Gen appends the SHA-256 hash of every embedded dotfile to hashes.json.
-// It never removes a hash, so the file records every version dot shipped.
+// Gen adds current embedded file hashes to hashes.json.
+// Keep old hashes so apply can recognize files from earlier releases.
 package main
 
 import (

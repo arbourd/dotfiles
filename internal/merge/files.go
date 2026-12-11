@@ -8,5 +8,5 @@ const (
 	rexScript          = "config/rex/defaults.sh"
 )
 
-// RepoFiles lists the source files used by the merge targets for the embedded file test.
+// RepoFiles lists the repository paths that merge reads.
 var RepoFiles = []string{claudeSettingsFile, claudeConfigFile, codexConfigFile, rexScript}

@@ -4,6 +4,7 @@ package install
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,7 +14,6 @@ import (
 	"time"
 
 	"github.com/arbourd/dotfiles/internal/env"
-	"github.com/arbourd/dotfiles/internal/paths"
 	"github.com/arbourd/dotfiles/internal/ui"
 )
 
@@ -117,10 +117,10 @@ func Fisher(ctx context.Context, u *ui.UI) error {
 
 	fishDir := filepath.Join(u.Env.Home, ".config", "fish")
 	if _, err := os.Stat(filepath.Join(fishDir, "fish_plugins")); err != nil {
-		return fmt.Errorf("~/.config/fish/fish_plugins not found; run 'dot apply' first")
+		return errors.New("~/.config/fish/fish_plugins not found; run 'dot apply' first")
 	}
 
-	if err := paths.Ensure(filepath.Join(fishDir, "functions")+"/", 0); err != nil {
+	if err := os.MkdirAll(filepath.Join(fishDir, "functions"), 0o755); err != nil {
 		return err
 	}
 	// fisher's version is pinned in fish_plugins; `fisher install` would conflict with an existing fisher.
@@ -168,11 +168,11 @@ func plug(ctx context.Context, u *ui.UI) error {
 
 	u.Log("Vim")
 	if _, err := os.Stat(filepath.Join(u.Env.Home, ".vim/vimrc")); err != nil {
-		return fmt.Errorf("~/.vim/vimrc not found; run 'dot apply' first")
+		return errors.New("~/.vim/vimrc not found; run 'dot apply' first")
 	}
 
 	autoload := filepath.Join(u.Env.Home, ".vim/autoload")
-	if err := paths.Ensure(autoload+"/", 0); err != nil {
+	if err := os.MkdirAll(autoload, 0o755); err != nil {
 		return err
 	}
 	err := u.Spin("vim-plug", func(_, _ io.Writer) error {

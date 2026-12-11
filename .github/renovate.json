@@ -48,7 +48,7 @@
     {
       "customType": "regex",
       "description": "Homebrew install script pinned to a commit",
-      "managerFilePatterns": ["install.sh", "internal/install/pins.go"],
+      "managerFilePatterns": ["internal/install/pins.go"],
       "matchStrings": ["Homebrew/install/(?<currentDigest>(?:[0-9a-f]{40}|[0-9a-f]{64}))/install\\.sh"],
       "depNameTemplate": "Homebrew/install",
       "packageNameTemplate": "https://github.com/Homebrew/install",

@@ -49,14 +49,8 @@ func run(ctx context.Context, e *env.Env, version, commit string, ts Targets, ar
 	if err == nil {
 		return 0
 	}
-	u := ui.New(e, "", a.verbose)
-	_, isUsage := errors.AsType[*usageError](err)
-	if isUsage {
-		u.Err(err.Error())
-	} else {
-		u.Err("error: " + err.Error())
-	}
-	if isUsage {
+	ui.New(e, "", a.verbose).Err("error: " + err.Error())
+	if _, ok := errors.AsType[*usageError](err); ok {
 		fmt.Fprint(e.Stderr, cmd.UsageString())
 		if t := cmd.Annotations["targets"]; t != "" {
 			fmt.Fprintf(e.Stderr, "\n%s\n", t)
@@ -92,24 +86,24 @@ func (a *app) root() *cobra.Command {
 		// a bare root would otherwise print help and exit 0
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) > 0 {
-				return usageErrorf("error: unknown command: %q", args[0])
+				return usageErrorf("unknown command: %q", args[0])
 			}
 			return nil
 		},
 		RunE: func(*cobra.Command, []string) error {
-			return usageErrorf("error: command required")
+			return usageErrorf("command required")
 		},
 	}
 	root.PersistentFlags().BoolVarP(&a.verbose, "verbose", "v", false, "shows full output instead of spinners")
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
-		return usageErrorf("error: %s", err)
+		return usageErrorf("%s", err)
 	})
 
 	// cobra shows root help for `dot bogus --help` and `dot help bogus`; reject them instead.
 	help := root.HelpFunc()
 	root.SetHelpFunc(func(c *cobra.Command, args []string) {
 		if rest := c.Flags().Args(); c == root && len(rest) > 0 {
-			a.helpErr = usageErrorf("error: unknown command: %q", rest[0])
+			a.helpErr = usageErrorf("unknown command: %q", rest[0])
 			return
 		}
 		help(c, args)
@@ -120,7 +114,7 @@ func (a *app) root() *cobra.Command {
 		RunE: func(_ *cobra.Command, args []string) error {
 			cmd, rest, err := root.Find(args)
 			if err != nil || (cmd == root && len(rest) > 0) {
-				return usageErrorf("error: unknown command: %q", args[0])
+				return usageErrorf("unknown command: %q", args[0])
 			}
 			return cmd.Help()
 		},
@@ -188,7 +182,7 @@ func (a *app) applyCommand() *cobra.Command {
 
 func noArgs(cmd *cobra.Command, args []string) error {
 	if len(args) > 0 {
-		return usageErrorf("error: %s takes no arguments, got %q", cmd.Name(), args[0])
+		return usageErrorf("%s takes no arguments, got %q", cmd.Name(), args[0])
 	}
 	return nil
 }
@@ -208,11 +202,11 @@ func (a *app) targetCommand(name, short string, ts []Target) *cobra.Command {
 				return err
 			}
 			if len(args) == 0 {
-				return usageErrorf("error: %s --dry-run requires a target", name)
+				return usageErrorf("%s --dry-run requires a target", name)
 			}
 			for _, t := range selected {
 				if t.Preview == nil {
-					return usageErrorf("error: %s target %q does not support --dry-run", name, t.Name)
+					return usageErrorf("%s target %q does not support --dry-run", name, t.Name)
 				}
 			}
 			return nil

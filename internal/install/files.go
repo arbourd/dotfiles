@@ -7,5 +7,5 @@ const (
 	fishPlugins = "config/sh/fish_plugins"
 )
 
-// RepoFiles lists the source files used by the install targets for the embedded file test.
+// RepoFiles lists the repository paths that install reads.
 var RepoFiles = []string{brewfile, macOSScript, fishPlugins}

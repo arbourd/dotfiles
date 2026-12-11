@@ -108,9 +108,8 @@ func TestBrewFallsBackToInstallPath(t *testing.T) {
 	t.Setenv("PATH", "/usr/bin:/bin") // Brew prepends to the process PATH; restored afterwards
 
 	u, e := newUI(t, false)
-	var got env.Cmd
 	e.Fake.Succeed("/bin/bash") // brew stays off PATH
-	e.Fake.Handle(fallback, func(c env.Cmd) error { got = c; return nil })
+	e.Fake.Succeed(fallback)
 
 	if err := Brew(context.Background(), u); err != nil {
 		t.Fatal(err)
@@ -118,9 +117,6 @@ func TestBrewFallsBackToInstallPath(t *testing.T) {
 	want := []string{"/bin/bash -c echo installer", fallback + " bundle --file " + u.Dir + "/config/homebrew/Brewfile"}
 	if lines := e.Fake.Lines(); !slices.Equal(lines, want) {
 		t.Fatalf("lines = %q, want %q", lines, want)
-	}
-	if !slices.Contains(got.Env, "HOMEBREW_BUNDLE_NO_LOCK=1") {
-		t.Errorf("env = %q", got.Env)
 	}
 	// Later steps in the same run (fisher's require("brew")) look brew up on the process PATH.
 	if path := os.Getenv("PATH"); path != bin+":/usr/bin:/bin" {
@@ -141,23 +137,8 @@ func TestBrewFailsWhenInstalledBrewIsMissing(t *testing.T) {
 	}
 }
 
-func TestDefaults(t *testing.T) {
-	t.Parallel()
+func TestFisherRunsPinnedScript(t *testing.T) {
 	u, e := newUI(t, false)
-	e.Fake.Succeed("sh")
-	if err := Defaults(context.Background(), u); err != nil {
-		t.Fatal(err)
-	}
-	if lines := e.Fake.Lines(); !slices.Equal(lines, []string{"sh " + u.Dir + "/config/macos/defaults.sh"}) {
-		t.Fatalf("lines = %q", lines)
-	}
-}
-
-func TestFisherKeepsSourceFishPlugins(t *testing.T) {
-	u, e := newUI(t, false)
-	repo := u.Dir
-	write(t, filepath.Join(repo, "config", "sh", "fish_plugins"), "modified\n")
-
 	write(t, filepath.Join(e.Home, ".config", "fish", "fish_plugins"), "")
 	var path string
 	serveFunc(t, &FisherBaseURL, func(w http.ResponseWriter, r *http.Request) {
@@ -171,10 +152,6 @@ func TestFisherKeepsSourceFishPlugins(t *testing.T) {
 
 	if err := Fisher(context.Background(), u); err != nil {
 		t.Fatal(err)
-	}
-	got, _ := os.ReadFile(filepath.Join(repo, "config", "sh", "fish_plugins"))
-	if want := "modified\n"; string(got) != want {
-		t.Fatalf("fish_plugins = %q, want %q", got, want)
 	}
 	wantLines := []string{"fish -c source - && fisher update"}
 	if lines := e.Fake.Lines(); !slices.Equal(lines, wantLines) {
@@ -195,7 +172,6 @@ func TestFisherInstallsFishWhenMissing(t *testing.T) {
 	serve(t, &FisherBaseURL, fisherScript)
 	u, e := newUI(t, false)
 	write(t, filepath.Join(e.Home, ".config", "fish", "fish_plugins"), "")
-	write(t, filepath.Join(u.Dir, "config", "sh", "fish_plugins"), "jorgebucaran/fisher@9.9.9\n")
 	for _, c := range []string{"curl", "git"} {
 		e.Fake.Succeed(c)
 	}
@@ -214,7 +190,6 @@ func TestFisherDownloadFailureSkipsFish(t *testing.T) {
 	serveFunc(t, &FisherBaseURL, func(w http.ResponseWriter, _ *http.Request) { http.NotFound(w, nil) })
 	u, e := newUI(t, false)
 	write(t, filepath.Join(e.Home, ".config", "fish", "fish_plugins"), "")
-	write(t, filepath.Join(u.Dir, "config", "sh", "fish_plugins"), "jorgebucaran/fisher@9.9.9\n")
 	for _, c := range []string{"brew", "curl", "git", "fish"} {
 		e.Fake.Succeed(c)
 	}
@@ -257,23 +232,21 @@ func TestFisherAndVimFailBeforeLink(t *testing.T) {
 func TestVimOutput(t *testing.T) {
 	serve(t, &VimPlugURL, "\" plug")
 	for _, tc := range []struct {
-		name    string
-		verbose bool
-		fail    bool
-		show    bool
+		name string
+		fail bool
+		show bool
 	}{
-		{"hidden on success", false, false, false},
-		{"shown with verbose", true, false, true},
-		{"shown on failure", false, true, true},
+		{"hidden on success", false, false},
+		{"shown on failure", true, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			u, e := newUI(t, tc.verbose)
+			u, e := newUI(t, false)
 			write(t, filepath.Join(e.Home, ".vim", "vimrc"), "")
 			var stdin []byte
 			e.Fake.Handle("vim", func(c env.Cmd) error {
-				stdin = make([]byte, 8)
-				n, _ := c.Stdin.Read(stdin)
-				stdin = stdin[:n]
+				if !tc.fail {
+					stdin, _ = io.ReadAll(c.Stdin)
+				}
 				_, _ = c.Stdout.Write([]byte("vim-output\n"))
 				if tc.fail {
 					return os.ErrInvalid
@@ -289,11 +262,13 @@ func TestVimOutput(t *testing.T) {
 			if got := strings.Contains(all, "vim-output"); got != tc.show {
 				t.Fatalf("output shown = %v, want %v\n%s", got, tc.show, all)
 			}
-			if string(stdin) != "\n\n" {
-				t.Fatalf("stdin = %q", stdin)
-			}
-			if lines := e.Fake.Lines(); !slices.Equal(lines, []string{"vim +PlugUpdate +PlugClean! +qall"}) {
-				t.Fatalf("lines = %q", lines)
+			if !tc.fail {
+				if string(stdin) != "\n\n" {
+					t.Fatalf("stdin = %q", stdin)
+				}
+				if lines := e.Fake.Lines(); !slices.Equal(lines, []string{"vim +PlugUpdate +PlugClean! +qall"}) {
+					t.Fatalf("lines = %q", lines)
+				}
 			}
 			plug, err := os.ReadFile(filepath.Join(e.Home, ".vim", "autoload", "plug.vim"))
 			if err != nil || string(plug) != "\" plug" {

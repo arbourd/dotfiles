@@ -4,7 +4,7 @@
 
 `embed.go` adds `config/` to the binary at build time. For apply, diff, install, and merge, `internal/source` extracts the files to a temporary directory and cleans up after the command. If you set `DOT_DIR`, these commands read from that directory.
 
-`internal/history/hashes.json` stores SHA-256 content hashes by source path. `go generate ./...` adds hashes for the current copy sources and keeps earlier hashes. Releases build from the committed files.
+`internal/history/hashes.json` stores SHA-256 content hashes by source path. `go generate ./...` hashes every embedded file and keeps earlier hashes. Releases build from the committed files.
 
 ## Apply and diff
 

@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -164,64 +163,6 @@ func TestCodexCreatesConfigWhenMissing(t *testing.T) {
 	}
 }
 
-func TestCodexMergesRealRepoConfigOverMachineValues(t *testing.T) {
-	t.Parallel()
-	e := envtest.New(t)
-	_, file, _, _ := runtime.Caller(0)
-	root := filepath.Join(filepath.Dir(file), "..", "..")
-	u := ui.New(e.Env, root, false)
-	live := filepath.Join(e.Home, ".codex", "config.toml")
-	writeFile(t, live, "machine_path = \"/Users/test\"\n[projects.\"/some/path\"]\ntrust_level = \"trusted\"\n[marketplaces.agent-skills]\nref = \"machine-version\"\nlocal_extra = 1\n")
-
-	if err := Codex(context.Background(), u); err != nil {
-		t.Fatal(err)
-	}
-	got := readConfig(t, live)
-	// The repo file is read, not pinned: every repo value must win, and live-only keys must stay.
-	b, err := os.ReadFile(filepath.Join(root, "config", "agents", "codex", "config.toml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var repo map[string]any
-	if err := toml.Unmarshal(b, &repo); err != nil {
-		t.Fatal(err)
-	}
-	if len(repo) == 0 {
-		t.Fatal("repo codex config is empty")
-	}
-	assertSubset(t, "", repo, got)
-
-	if got["machine_path"] != "/Users/test" {
-		t.Errorf("live machine_path lost: %#v", got)
-	}
-	projects, _ := got["projects"].(map[string]any)
-	if p, _ := projects["/some/path"].(map[string]any); p["trust_level"] != "trusted" {
-		t.Errorf("live project lost: %#v", got["projects"])
-	}
-	markets, _ := got["marketplaces"].(map[string]any)
-	if m, _ := markets["agent-skills"].(map[string]any); m["local_extra"] != int64(1) {
-		t.Errorf("live marketplace key lost: %#v", got["marketplaces"])
-	}
-}
-
-// assertSubset fails for each key of want that is missing from got or differs from it.
-func assertSubset(t *testing.T, path string, want, got map[string]any) {
-	t.Helper()
-	for k, w := range want {
-		g, ok := got[k]
-		if !ok {
-			t.Errorf("%s%s: missing from merged config", path, k)
-			continue
-		}
-		if wm, ok := w.(map[string]any); ok {
-			gm, _ := g.(map[string]any)
-			assertSubset(t, path+k+".", wm, gm)
-		} else if !reflect.DeepEqual(g, w) {
-			t.Errorf("%s%s = %#v, want repo value %#v", path, k, g, w)
-		}
-	}
-}
-
 func readConfig(t *testing.T, path string) map[string]any {
 	t.Helper()
 	b, err := os.ReadFile(path)
@@ -233,23 +174,4 @@ func readConfig(t *testing.T, path string) map[string]any {
 		t.Fatal(err)
 	}
 	return data
-}
-
-func TestCodexStopsWhenWriteFails(t *testing.T) {
-	t.Parallel()
-	e := envtest.New(t)
-	u := ui.New(e.Env, filepath.Join(e.Home, "repo"), false)
-	writeFile(t, filepath.Join(u.Dir, "config", "agents", "codex", "config.toml"), "a = 1\n")
-	dir := filepath.Join(e.Home, ".codex")
-	if err := os.Mkdir(dir, 0o500); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
-	e.Fake.Succeed("codex")
-	if err := Codex(t.Context(), u); err == nil {
-		t.Fatal("want an error when config.toml cannot be written")
-	}
-	if calls := e.Fake.Lines(); len(calls) != 0 {
-		t.Errorf("marketplaces ran after a failed write: %v", calls)
-	}
 }

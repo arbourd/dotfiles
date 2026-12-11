@@ -22,13 +22,21 @@ def run-test [file: string, suite: record, test: string]: nothing -> any {
     let teardown = if $suite.teardown == null { '' } else { $"$ctx | ($suite.teardown)" }
     let script = $"
         source ($file | to nuon)
-        let ctx = ($setup)
-        let err = try { $ctx | ($test); null } catch {|e| $e.rendered }
-        ($teardown)
+        let err = try {
+            let ctx = ($setup)
+            let test_err = try { $ctx | ($test); null } catch {|e| $e.rendered }
+            ($teardown)
+            $test_err
+        } catch {|e| $e.rendered }
         if $err != null { print -e $err; exit 1 }
     "
+    # Own the temporary directory before setup can fail without returning its scratch home.
+    let scratch = mktemp -d -t dot-test.XXXXXX
     # styling tests expect color; NO_COLOR from the caller's shell would fail them
-    let r = with-env {NO_COLOR: null} { ^nu -n -c $script | complete }
+    let r = try {
+        with-env {NO_COLOR: null, TMPDIR: $scratch} { ^nu -n -c $script | complete }
+    } catch {|e| {exit_code: 1, stderr: $e.rendered} }
+    rm -rf $scratch
     if $r.exit_code == 0 { null } else { $r.stderr | str trim }
 }
 

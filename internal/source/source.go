@@ -12,7 +12,8 @@ import (
 	"github.com/arbourd/dotfiles/internal/env"
 )
 
-// Open returns the dotfiles directory and a cleanup function to call when done.
+// Open uses DOT_DIR when set or extracts the embedded files to a temporary directory.
+// Call the returned cleanup function after use.
 func Open(e *env.Env) (string, func(), error) {
 	if e.DotDir != "" {
 		dir, err := filepath.Abs(e.DotDir)

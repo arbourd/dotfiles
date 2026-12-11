@@ -11,12 +11,12 @@ import (
 	"github.com/arbourd/dotfiles/internal/ui"
 )
 
-// A staleFile is a home-relative path to remove. Empty parents are removed up to root.
+// Both paths are relative to home. Cleanup stops before removing root.
 type staleFile struct {
 	rel, root string
 }
 
-// findStale checks only historical destinations for skills and fish functions.
+// Only skills and fish functions are eligible for stale-file cleanup.
 func findStale(home string, targets map[string]bool, oldClone string) []staleFile {
 	var stale []staleFile
 	for _, key := range history.Paths() {
@@ -42,33 +42,6 @@ func findStale(home string, targets map[string]bool, oldClone string) []staleFil
 	return stale
 }
 
-// findRetiredSkillLinks returns skill folders that link into the old clone but match no shipped skill.
-func findRetiredSkillLinks(home, oldClone string) []staleFile {
-	active := make(map[string]bool)
-	for _, rel := range skillFiles {
-		name, _, _ := strings.Cut(rel, "/")
-		active[strings.ToLower(name)] = true
-	}
-	var stale []staleFile
-	for _, dir := range skillDirs {
-		root := filepath.Join(home, dir)
-		if !localParents(home, root) {
-			continue
-		}
-		entries, _ := os.ReadDir(root)
-		for _, entry := range entries {
-			name := entry.Name()
-			if entry.Type()&fs.ModeSymlink == 0 || active[strings.ToLower(name)] {
-				continue
-			}
-			if isCloneLink(filepath.Join(root, name), oldClone) {
-				stale = append(stale, staleFile{rel: filepath.Join(dir, name), root: dir})
-			}
-		}
-	}
-	return stale
-}
-
 func removeStale(u *ui.UI, home string, stale []staleFile) error {
 	for _, f := range stale {
 		dst, root := filepath.Join(home, f.rel), filepath.Join(home, f.root)
@@ -76,13 +49,16 @@ func removeStale(u *ui.UI, home string, stale []staleFile) error {
 			return err
 		}
 		u.Status(ui.Removed, dst)
-		for parent := filepath.Dir(dst); parent != root && os.Remove(parent) == nil; parent = filepath.Dir(parent) {
+		for parent := filepath.Dir(dst); parent != root; parent = filepath.Dir(parent) {
+			if os.Remove(parent) != nil {
+				break
+			}
 		}
 	}
 	return nil
 }
 
-// localParents keeps cleanup from following links in directories below HOME.
+// localParents requires each directory below home to be a real directory.
 func localParents(home, dir string) bool {
 	if dir == home {
 		return true

@@ -6,7 +6,6 @@ import (
 	"slices"
 )
 
-// A file is copied from src in the repository to dst in the home directory.
 type file struct {
 	src, dst string
 	mode     fs.FileMode
@@ -50,7 +49,6 @@ var copies = []file{
 	{"config/agents/AGENTS.md", ".pi/agent/AGENTS.md", 0o644},
 }
 
-// skillDirs are where each skill in config/skills/ is copied.
 var skillDirs = []string{".claude/skills", ".agents/skills"}
 
 var fishFunctions = []string{

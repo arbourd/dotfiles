@@ -3,6 +3,7 @@ package ui
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -142,10 +143,7 @@ var frames = []string{"⣾", "⣽", "⣻", "⢿", "⡿", "⣟", "⣯", "⣷"}
 
 // spinner draws frames until stop is called, then clears the line.
 func (u *UI) spinner(title string) (stop func()) {
-	interval := u.FrameInterval
-	if interval == 0 {
-		interval = 100 * time.Millisecond
-	}
+	interval := cmp.Or(u.FrameInterval, 100*time.Millisecond)
 	done := make(chan struct{})
 	var wg sync.WaitGroup
 	wg.Go(func() {

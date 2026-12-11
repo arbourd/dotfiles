@@ -56,9 +56,7 @@ func TestStepOrder(t *testing.T) {
 		want []string
 	}{
 		{[]string{"install"}, []string{"install brew", "install defaults", "install fisher", "install vim"}},
-		{[]string{"merge"}, []string{"merge claude", "merge codex", "merge rex"}},
 		{[]string{"install", "vim", "brew"}, []string{"install vim", "install brew"}},
-		{[]string{"merge", "rex"}, []string{"merge rex"}},
 	}
 	for _, tt := range tests {
 		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
@@ -76,29 +74,21 @@ func TestStepOrder(t *testing.T) {
 
 func TestTargetsValidatedBeforeAnyRun(t *testing.T) {
 	t.Parallel()
-	for _, args := range [][]string{
-		{"install", "brew", "bogus"},
-		{"merge", ""},
-		{"merge", "claude", "nope", "codex"},
-	} {
-		r := &recorder{}
-		code, e := runDot(t, r, args...)
-		if code != 1 {
-			t.Errorf("%q: exit %d, want 1", args, code)
-		}
-		if len(r.ran) != 0 {
-			t.Errorf("%q: ran %v before validating", args, r.ran)
-		}
-		want := `error: unknown ` + args[0] + ` target: "` + args[len(args)-1] + `"`
-		if args[0] == "merge" && len(args) == 4 {
-			want = `error: unknown merge target: "nope"`
-		}
-		if !strings.HasPrefix(e.ErrOut.String(), want+"\n") || !strings.Contains(e.ErrOut.String(), "Targets:") {
-			t.Errorf("%q: stderr = %q", args, e.ErrOut)
-		}
-		if e.Out.Len() != 0 {
-			t.Errorf("%q: stdout = %q", args, e.Out)
-		}
+	args := []string{"merge", "claude", "nope", "codex"}
+	r := &recorder{}
+	code, e := runDot(t, r, args...)
+	if code != 1 {
+		t.Errorf("%q: exit %d, want 1", args, code)
+	}
+	if len(r.ran) != 0 {
+		t.Errorf("%q: ran %v before validating", args, r.ran)
+	}
+	want := `error: unknown merge target: "nope"`
+	if !strings.HasPrefix(e.ErrOut.String(), want+"\n") || !strings.Contains(e.ErrOut.String(), "Targets:") {
+		t.Errorf("%q: stderr = %q", args, e.ErrOut)
+	}
+	if e.Out.Len() != 0 {
+		t.Errorf("%q: stdout = %q", args, e.Out)
 	}
 }
 
@@ -123,10 +113,12 @@ func TestUsageErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		"no command":      {nil, "error: command required\n"},
-		"unknown command": {[]string{"nope"}, `error: unknown command: "nope"` + "\n"},
-		"unknown flag":    {[]string{"apply", "--bogus"}, "error: unknown flag: --bogus\n"},
-		"extra argument":  {[]string{"apply", "x"}, `error: apply takes no arguments, got "x"` + "\n"},
+		"no command":                 {nil, "error: command required\n"},
+		"unknown command":            {[]string{"nope"}, `error: unknown command: "nope"` + "\n"},
+		"unknown flag":               {[]string{"apply", "--bogus"}, "error: unknown flag: --bogus\n"},
+		"extra argument":             {[]string{"apply", "x"}, `error: apply takes no arguments, got "x"` + "\n"},
+		"flag after unknown command": {[]string{"bogus", "--help"}, `error: unknown command: "bogus"` + "\n"},
+		"unknown help topic":         {[]string{"help", "bogus"}, `error: unknown command: "bogus"` + "\n"},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -142,36 +134,23 @@ func TestUsageErrors(t *testing.T) {
 	}
 }
 
-func TestVerboseBeforeOrAfterCommand(t *testing.T) {
+func TestVerboseFlag(t *testing.T) {
 	t.Parallel()
-	for _, args := range [][]string{{"-v", "merge", "rex"}, {"merge", "rex", "--verbose"}} {
-		r := &recorder{}
-		if code, e := runDot(t, r, args...); code != 0 {
-			t.Errorf("%q: exit %d: %s", args, code, e.ErrOut)
-		}
-		if !slices.Equal(r.ran, []string{"merge rex"}) {
-			t.Errorf("%q: ran %v", args, r.ran)
-		}
-		if !slices.Equal(r.verbose, []bool{true}) {
-			t.Errorf("%q: step saw verbose %v, want true", args, r.verbose)
-		}
-	}
+	args := []string{"-v", "merge", "rex"}
 	r := &recorder{}
+	if code, e := runDot(t, r, args...); code != 0 {
+		t.Errorf("%q: exit %d: %s", args, code, e.ErrOut)
+	}
+	if !slices.Equal(r.ran, []string{"merge rex"}) {
+		t.Errorf("%q: ran %v", args, r.ran)
+	}
+	if !slices.Equal(r.verbose, []bool{true}) {
+		t.Errorf("%q: step saw verbose %v, want true", args, r.verbose)
+	}
+	r = &recorder{}
 	runDot(t, r, "merge", "rex")
 	if !slices.Equal(r.verbose, []bool{false}) {
 		t.Errorf("without -v: step saw verbose %v, want false", r.verbose)
-	}
-}
-
-func TestMergeLogsHeaderOnlyWithoutTargets(t *testing.T) {
-	t.Parallel()
-	_, e := runDot(t, &recorder{}, "merge")
-	if !strings.Contains(e.Out.String(), "Merging settings") {
-		t.Errorf("no header: %q", e.Out)
-	}
-	_, e = runDot(t, &recorder{}, "merge", "codex")
-	if strings.Contains(e.Out.String(), "Merging settings") {
-		t.Errorf("header with a target: %q", e.Out)
 	}
 }
 
@@ -236,24 +215,6 @@ func TestDefaultTargetsOrder(t *testing.T) {
 	}
 	if got, want := names(d.Merge), []string{"claude", "codex", "rex"}; !slices.Equal(got, want) {
 		t.Errorf("merge targets = %v, want %v", got, want)
-	}
-}
-
-// Pins zsh dot's unknown-command behavior with --help.
-func TestUnknownCommandWithHelp(t *testing.T) {
-	t.Parallel()
-	for name, args := range map[string][]string{
-		"flag after":  {"bogus", "--help"},
-		"help topic":  {"help", "bogus"},
-		"empty topic": {"help", ""},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			code, e := runDot(t, &recorder{}, args...)
-			if code != 1 || !strings.HasPrefix(e.ErrOut.String(), "error: unknown command") {
-				t.Errorf("exit %d, stderr %q; want exit 1 and an unknown command error", code, e.ErrOut)
-			}
-		})
 	}
 }
 

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This repository automates a macOS environment. Use `dot apply` to copy dotfiles into place. For configuration that an app rewrites, add a `dot merge` target.
+This repository automates a macOS environment. For configuration that an app rewrites, add a `dot merge` target.
 
 ## Commits
 
@@ -8,11 +8,9 @@ Start each commit subject with `<scope>: `, using the directory, app, or compone
 
 ## dot
 
-Use the Go binary built from `cmd/dot` as the entry point. Keep it compatible with macOS.
+When testing local changes, use the Go binary built from `cmd/dot` with `DOT_DIR` set to your checkout. Keep `dot` compatible with macOS.
 
-For a new machine, run `install.sh`. Then run `dot apply`, `dot install`, and `dot merge` in that order. Installation reads files from apply, and merge needs the installed tools and apps.
-
-Set `DOT_DIR` to your checkout for local development. Run `dot diff` to preview changes before you apply them. Read [ARCHITECTURE.md](ARCHITECTURE.md) when changing the source, history, or apply rules.
+When changing the source, history, or apply rules, read [ARCHITECTURE.md](ARCHITECTURE.md).
 
 Dotfile changes ship in the release binary. GoReleaser builds releases from `v*` tags through the `release` job in `.github/workflows/ci.yml`. Agents never push tags or publish releases.
 
@@ -20,7 +18,7 @@ Dotfile changes ship in the release binary. GoReleaser builds releases from `v*`
 
 Read the Cobra definitions in `internal/cli` for command behavior. The target table in `targets.go` drives help, completion, validation, and step order. A step is `func(ctx, *ui.UI) error`. Cobra generates completions with `dot completion fish|bash|zsh` from the targets table.
 
-Use `dot merge claude --dry-run` or `dot merge codex --dry-run` to preview each file pair with the same Go parser and merge code used for writes.
+When testing a Claude or Codex merge, use `dot merge claude --dry-run` or `dot merge codex --dry-run` to preview the result.
 
 When adding or changing a target, update `internal/cli/targets.go` and its implementation in `internal/install` or `internal/merge`. Wrap external install commands with `ui.SpinCmd` or `ui.Spin`. Use `-v` to see their full output.
 
@@ -58,7 +56,7 @@ Change vendored skills upstream or through their pins in `scripts/vendor-skills.
 
 A skill in `config/skills/` without a `vendor-skills.json` entry is local. Edit it in place.
 
-Keep manual review for Renovate's grouped `vendored skills` PR. Preserve the `.github/workflows/skills.yml` guard: commit regenerated files only on Renovate's own same-repository `renovate/` PRs.
+Keep manual review for Renovate's grouped `vendored skills` PR. If the PR adds or removes a skill file, update `skillFiles` in `internal/apply/files.go`. Preserve the `.github/workflows/skills.yml` guard: commit regenerated files only on Renovate's own same-repository `renovate/` PRs.
 
 ## Shell
 

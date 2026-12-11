@@ -15,7 +15,8 @@ def "repo claude settings.jsonc has no hooks key" [] {
 
 @test
 def ".claude/skills links to the repo skills" [] {
-    assert equal ($"($DOTFILES)/.claude/skills/homebrew-drift/SKILL.md" | path type) file
+    assert equal ($"($DOTFILES)/.claude/skills" | path type) symlink
+    assert equal (^readlink $"($DOTFILES)/.claude/skills") ../.agents/skills
 }
 
 @test
