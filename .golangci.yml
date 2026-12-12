@@ -4,6 +4,8 @@ linters:
     errcheck:
       exclude-functions:
         - (*os.File).Close
+        - (*bufio.Writer).WriteByte
+        - (*bufio.Writer).WriteString
         - fmt.Fprint
         - fmt.Fprintf
         - fmt.Fprintln
