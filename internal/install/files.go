@@ -7,5 +7,5 @@ const (
 	fishPlugins = "config/sh/fish_plugins"
 )
 
-// RepoFiles lists every repo-relative file the install targets read, so a sparse clone can be checked against it.
+// RepoFiles lists the repository paths that install reads.
 var RepoFiles = []string{brewfile, macOSScript, fishPlugins}

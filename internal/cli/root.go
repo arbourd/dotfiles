@@ -6,18 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"slices"
 
 	"github.com/spf13/cobra"
 
+	"github.com/arbourd/dotfiles/internal/apply"
 	"github.com/arbourd/dotfiles/internal/env"
-	"github.com/arbourd/dotfiles/internal/link"
 	"github.com/arbourd/dotfiles/internal/merge"
-	"github.com/arbourd/dotfiles/internal/paths"
-	"github.com/arbourd/dotfiles/internal/repo"
+	"github.com/arbourd/dotfiles/internal/source"
 	"github.com/arbourd/dotfiles/internal/ui"
 )
 
@@ -31,12 +27,12 @@ func usageErrorf(format string, a ...any) error {
 }
 
 // Main runs dot with args and returns its exit code.
-func Main(ctx context.Context, e *env.Env, version string, args []string) int {
-	return run(ctx, e, version, DefaultTargets(), args)
+func Main(ctx context.Context, e *env.Env, version, commit string, args []string) int {
+	return run(ctx, e, version, commit, DefaultTargets(), args)
 }
 
-func run(ctx context.Context, e *env.Env, version string, ts Targets, args []string) int {
-	a := &app{env: e, version: version, targets: ts}
+func run(ctx context.Context, e *env.Env, version, commit string, ts Targets, args []string) int {
+	a := &app{env: e, version: version, commit: commit, targets: ts}
 	root := a.root()
 	if args == nil {
 		// cobra reads os.Args[1:] for nil args, which breaks test binaries.
@@ -53,14 +49,8 @@ func run(ctx context.Context, e *env.Env, version string, ts Targets, args []str
 	if err == nil {
 		return 0
 	}
-	u := a.ui()
-	_, isUsage := errors.AsType[*usageError](err)
-	if isUsage {
-		u.Err(err.Error())
-	} else {
-		u.Err("error: " + err.Error())
-	}
-	if isUsage {
+	ui.New(e, "", a.verbose).Err("error: " + err.Error())
+	if _, ok := errors.AsType[*usageError](err); ok {
 		fmt.Fprint(e.Stderr, cmd.UsageString())
 		if t := cmd.Annotations["targets"]; t != "" {
 			fmt.Fprintf(e.Stderr, "\n%s\n", t)
@@ -72,93 +62,48 @@ func run(ctx context.Context, e *env.Env, version string, ts Targets, args []str
 type app struct {
 	env     *env.Env
 	version string
+	commit  string
 	targets Targets
 	verbose bool
 	// helpErr is set when --help names an unknown command; cobra's help func cannot return it.
 	helpErr error
 }
 
-func (a *app) ui() *ui.UI {
-	return ui.New(a.env, paths.DotfilesPath(a.env), a.verbose)
-}
-
-// Repo-relative Brewfile paths that mark a complete checkout.
-const (
-	brewfile       = "config/homebrew/Brewfile"
-	legacyBrewfile = "Brewfile"
-)
-
-// needRepo checks for a Brewfile. Update and version also accept the old root-level path.
-func (a *app) needRepo(u *ui.UI, legacy bool) error {
-	fi, err := os.Stat(u.Dir)
-	if errors.Is(err, fs.ErrNotExist) || (err == nil && !fi.IsDir()) {
-		return fmt.Errorf("dotfiles not found at %s; run dot init", u.Dir)
-	}
+func (a *app) ui() (*ui.UI, func(), error) {
+	dir, cleanup, err := source.Open(a.env)
 	if err != nil {
-		return fmt.Errorf("check dotfiles at %s: %w", u.Dir, err)
+		return nil, nil, err
 	}
-	// An empty checkout would make link repoint every link at missing files, then
-	// delete them as stale.
-	files := []string{brewfile}
-	if legacy {
-		files = append(files, legacyBrewfile)
-	}
-	for _, f := range files {
-		_, err := os.Stat(filepath.Join(u.Dir, f))
-		if err == nil {
-			return nil
-		}
-		if !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("check dotfiles at %s: %w", u.Dir, err)
-		}
-	}
-	return fmt.Errorf("dotfiles at %s are incomplete (no Brewfile); remove it and run dot init", u.Dir)
-}
-
-// step wraps work that runs from an existing clone, warning first when it is
-// not the default one.
-func (a *app) step(fn func(ctx context.Context, u *ui.UI, args []string) error) func(*cobra.Command, []string) error {
-	return a.stepWith(false, fn)
-}
-
-func (a *app) stepWith(legacy bool, fn func(ctx context.Context, u *ui.UI, args []string) error) func(*cobra.Command, []string) error {
-	return func(cmd *cobra.Command, args []string) error {
-		u := a.ui()
-		if err := a.needRepo(u, legacy); err != nil {
-			return err
-		}
-		paths.WarnLocation(u, a.env)
-		return fn(cmd.Context(), u, args)
-	}
+	return ui.New(a.env, dir, a.verbose), cleanup, nil
 }
 
 func (a *app) root() *cobra.Command {
 	root := &cobra.Command{
 		Use:           "dot",
-		Short:         "Sets up and maintains this machine from the dotfiles repository",
+		Short:         "Sets up and maintains this machine with dotfiles",
 		SilenceErrors: true,
 		SilenceUsage:  true,
 		// a bare root would otherwise print help and exit 0
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) > 0 {
-				return usageErrorf("error: unknown command: %q", args[0])
+				return usageErrorf("unknown command: %q", args[0])
 			}
 			return nil
 		},
 		RunE: func(*cobra.Command, []string) error {
-			return usageErrorf("error: command required")
+			return usageErrorf("command required")
 		},
 	}
 	root.PersistentFlags().BoolVarP(&a.verbose, "verbose", "v", false, "shows full output instead of spinners")
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
-		return usageErrorf("error: %s", err)
+		return usageErrorf("%s", err)
 	})
 
 	// cobra shows root help for `dot bogus --help` and `dot help bogus`; reject them instead.
 	help := root.HelpFunc()
 	root.SetHelpFunc(func(c *cobra.Command, args []string) {
 		if rest := c.Flags().Args(); c == root && len(rest) > 0 {
-			a.helpErr = usageErrorf("error: unknown command: %q", rest[0])
+			a.helpErr = usageErrorf("unknown command: %q", rest[0])
 			return
 		}
 		help(c, args)
@@ -169,67 +114,75 @@ func (a *app) root() *cobra.Command {
 		RunE: func(_ *cobra.Command, args []string) error {
 			cmd, rest, err := root.Find(args)
 			if err != nil || (cmd == root && len(rest) > 0) {
-				return usageErrorf("error: unknown command: %q", args[0])
+				return usageErrorf("unknown command: %q", args[0])
 			}
 			return cmd.Help()
 		},
 	})
 
 	root.AddCommand(
+		a.applyCommand(),
 		&cobra.Command{
-			Use:   "init",
-			Short: "clones dotfiles to ~/.local/share/dotfiles as a sparse checkout",
+			Use:   "diff",
+			Short: "previews changes to copied dotfiles",
 			Args:  noArgs,
-			RunE: func(cmd *cobra.Command, _ []string) error {
-				return repo.Init(cmd.Context(), a.ui())
+			RunE: func(_ *cobra.Command, _ []string) error {
+				u, cleanup, err := a.ui()
+				if err != nil {
+					return err
+				}
+				defer cleanup()
+				return apply.Diff(u)
 			},
-		},
-		&cobra.Command{
-			Use:   "link",
-			Short: "symlinks dotfiles and removes stale symlinks",
-			Args:  noArgs,
-			RunE: a.step(func(ctx context.Context, u *ui.UI, _ []string) error {
-				return link.Link(ctx, u)
-			}),
 		},
 		a.targetCommand("install", "installs all packages, or just the targets given", a.targets.Install),
 		a.targetCommand("merge", "merges settings into claude, codex and rex, or just the targets given", a.targets.Merge),
 		&cobra.Command{
 			Use:   "update",
-			Short: "updates the dotfiles repository",
+			Short: "shows how to upgrade dot",
 			Args:  noArgs,
-			RunE: a.stepWith(true, func(ctx context.Context, u *ui.UI, _ []string) error {
-				return repo.Update(ctx, u)
-			}),
+			Run: func(_ *cobra.Command, _ []string) {
+				fmt.Fprintln(a.env.Stdout, "Run brew upgrade dot to get the latest release, then run dot apply.")
+			},
 		},
 		&cobra.Command{
 			Use:   "version",
-			Short: "prints the dot version and the dotfiles commit sha",
+			Short: "prints the dot version and the build commit SHA",
 			Args:  noArgs,
-			RunE: func(cmd *cobra.Command, _ []string) error {
-				u := a.ui()
-				if err := a.needRepo(u, true); err != nil {
-					return err
+			Run: func(_ *cobra.Command, _ []string) {
+				sha := a.commit
+				if sha != "unknown" {
+					sha = ui.New(a.env, "", a.verbose).Hyperlink("https://github.com/arbourd/dotfiles/commit/"+a.commit, a.commit[:min(7, len(a.commit))])
 				}
-				sha, err := repo.Head(cmd.Context(), u)
-				if err != nil {
-					return err
-				}
-				var link string
-				if url := repo.URL(cmd.Context(), u); url != "" {
-					link = url + "/commit/" + sha
-				}
-				fmt.Fprintf(a.env.Stdout, "dot %s (%s)\n", a.version, u.Hyperlink(link, sha))
-				return nil
+				fmt.Fprintf(a.env.Stdout, "dot %s (%s)\n", a.version, sha)
 			},
 		},
 	)
 	return root
 }
 
+func (a *app) applyCommand() *cobra.Command {
+	var force bool
+	cmd := &cobra.Command{
+		Use:   "apply",
+		Short: "copies dotfiles into the home directory",
+		Args:  noArgs,
+		RunE: func(_ *cobra.Command, _ []string) error {
+			u, cleanup, err := a.ui()
+			if err != nil {
+				return err
+			}
+			defer cleanup()
+			return apply.Apply(u, force)
+		},
+	}
+	cmd.Flags().BoolVar(&force, "force", false, "overwrites conflicting files")
+	return cmd
+}
+
 func noArgs(cmd *cobra.Command, args []string) error {
 	if len(args) > 0 {
-		return usageErrorf("error: %s takes no arguments, got %q", cmd.Name(), args[0])
+		return usageErrorf("%s takes no arguments, got %q", cmd.Name(), args[0])
 	}
 	return nil
 }
@@ -249,11 +202,11 @@ func (a *app) targetCommand(name, short string, ts []Target) *cobra.Command {
 				return err
 			}
 			if len(args) == 0 {
-				return usageErrorf("error: %s --dry-run requires a target", name)
+				return usageErrorf("%s --dry-run requires a target", name)
 			}
 			for _, t := range selected {
 				if t.Preview == nil {
-					return usageErrorf("error: %s target %q does not support --dry-run", name, t.Name)
+					return usageErrorf("%s target %q does not support --dry-run", name, t.Name)
 				}
 			}
 			return nil
@@ -269,15 +222,14 @@ func (a *app) targetCommand(name, short string, ts []Target) *cobra.Command {
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			selected, _ := selectTargets(name, ts, args)
-			u := a.ui()
-			if err := a.needRepo(u, false); err != nil {
+			u, cleanup, err := a.ui()
+			if err != nil {
 				return err
 			}
+			defer cleanup()
 			if dryRun {
 				return preview(a.env.Stdout, u, selected)
 			}
-			// After the dry-run branch: this warning goes to stdout and would corrupt the JSON.
-			paths.WarnLocation(u, a.env)
 			if len(args) == 0 && name == "merge" {
 				u.Log("Merging settings")
 			}

@@ -55,7 +55,7 @@ func selectTargets(cmd string, ts []Target, args []string) ([]Target, error) {
 	for _, a := range args {
 		i := slices.IndexFunc(ts, func(t Target) bool { return t.Name == a })
 		if i < 0 {
-			return nil, usageErrorf("error: unknown %s target: %q", cmd, a)
+			return nil, usageErrorf("unknown %s target: %q", cmd, a)
 		}
 		out = append(out, ts[i])
 	}

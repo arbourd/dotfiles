@@ -10,7 +10,6 @@ import (
 	"strconv"
 
 	"github.com/arbourd/dotfiles/internal/env"
-	"github.com/arbourd/dotfiles/internal/paths"
 	"github.com/arbourd/dotfiles/internal/ui"
 	"github.com/pelletier/go-toml/v2"
 )
@@ -25,7 +24,7 @@ func Codex(ctx context.Context, u *ui.UI) error {
 
 func codexConfig(u *ui.UI) error {
 	// Keep config.toml private, even when the merge below fails.
-	if err := paths.Ensure(filepath.Join(u.Env.Home, ".codex", "config.toml"), 0o600); err != nil {
+	if err := os.Chmod(filepath.Join(u.Env.Home, ".codex", "config.toml"), 0o600); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 	files, err := PreviewCodex(u)
@@ -38,25 +37,11 @@ func codexConfig(u *ui.UI) error {
 	if err != nil {
 		return fmt.Errorf("encode %s: %w", live, err)
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(live), ".config.toml-*")
-	if err != nil {
-		return fmt.Errorf("create temp config: %w", err)
+	if err := os.MkdirAll(filepath.Dir(live), 0o755); err != nil {
+		return err
 	}
-	tmpName := tmp.Name()
-	defer func() { _ = os.Remove(tmpName) }()
-	if _, err := tmp.Write(output); err != nil {
-		tmp.Close()
-		return fmt.Errorf("write temp config: %w", err)
-	}
-	if err := tmp.Chmod(0o600); err != nil {
-		tmp.Close()
-		return fmt.Errorf("chmod temp config: %w", err)
-	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("close temp config: %w", err)
-	}
-	if err := os.Rename(tmpName, live); err != nil {
-		return fmt.Errorf("replace %s: %w", live, err)
+	if err := writeReplace(live, output); err != nil {
+		return fmt.Errorf("write %s: %w", live, err)
 	}
 	u.Status(ui.Merged, fmt.Sprintf("%s → %s", file.RepoPath, live))
 	return nil

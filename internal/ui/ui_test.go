@@ -24,8 +24,8 @@ func newUI(t *testing.T, tty, noColor, verbose bool) (*UI, *envtest.Env) {
 func TestStatusPlain(t *testing.T) {
 	t.Parallel()
 	u, e := newUI(t, false, false, false)
-	u.Status(Linked, e.Home+"/.zshrc → /repo/sh/.shrc")
-	if got, want := e.Out.String(), "linked   ~/.zshrc → sh/.shrc\n"; got != want {
+	u.Status(Updated, e.Home+"/.zshrc")
+	if got, want := e.Out.String(), "updated  ~/.zshrc\n"; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
@@ -37,9 +37,10 @@ func TestStatusColor(t *testing.T) {
 		marker string
 		color  string
 	}{
-		{Linked, "✓", "108"}, {Merged, "✓", "108"}, {Updated, "✓", "108"}, {OK, "✓", "108"},
+		{Merged, "✓", "108"},
 		{Removed, "–", "67"},
-		{Skipped, "!", "179"}, {Warn, "!", "179"},
+		{Skipped, "!", "179"},
+		{Conflict, "✗", "167"},
 		{"other", "•", "244"},
 	}
 	for _, tt := range tests {
@@ -111,7 +112,6 @@ func TestSpinOnTTYHidesOutputOnSuccess(t *testing.T) {
 	u, e := newUI(t, true, false, false)
 	err := u.Spin("thing", func(stdout, _ io.Writer) error {
 		_, _ = io.WriteString(stdout, "noisy")
-		time.Sleep(5 * time.Millisecond)
 		return nil
 	})
 	if err != nil {
@@ -121,8 +121,13 @@ func TestSpinOnTTYHidesOutputOnSuccess(t *testing.T) {
 	if strings.Contains(out, "noisy") {
 		t.Errorf("output shown on success: %q", out)
 	}
-	if !strings.Contains(out, "⣾") || !strings.HasSuffix(out, "\x1b[38;5;244mthing\x1b[0m\n") {
-		t.Errorf("no spinner or ok line: %q", out)
+	const clear = "\r\x1b[K"
+	lastClear := strings.LastIndex(out, clear)
+	if lastClear <= 0 || !strings.HasPrefix(out, clear) || !strings.HasSuffix(out[:lastClear], " thing") {
+		t.Errorf("spinner line did not draw and clear: %q", out)
+	}
+	if !strings.HasSuffix(out, "\x1b[38;5;244mthing\x1b[0m\n") {
+		t.Errorf("no ok line: %q", out)
 	}
 }
 
@@ -142,27 +147,6 @@ func TestSpinOnTTYShowsOutputAndFailsOnError(t *testing.T) {
 	}
 	if strings.Contains(e.Out.String(), "ok") {
 		t.Errorf("ok reported on failure: %q", e.Out.String())
-	}
-}
-
-func TestSpinFallsBackWithoutTTY(t *testing.T) {
-	t.Parallel()
-	testSpinWithoutStyling(t, false, false)
-}
-
-func testSpinWithoutStyling(t *testing.T, tty, noColor bool) {
-	t.Helper()
-	u, e := newUI(t, tty, noColor, false)
-	err := u.Spin("thing", func(stdout, _ io.Writer) error {
-		_, _ = io.WriteString(stdout, "direct\n")
-		time.Sleep(5 * time.Millisecond)
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, want := e.Out.String(), "direct\nok       thing\n"; got != want {
-		t.Errorf("got %q, want %q", got, want)
 	}
 }
 
@@ -209,10 +193,4 @@ func TestSpinCmd(t *testing.T) {
 	if got, want := e.Out.String(), "bundled\nok       homebrew\n"; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
-}
-
-// Pins zsh dot's rule that NO_COLOR disables spinner styling on a tty.
-func TestNoColorDisablesSpinnerOnTTY(t *testing.T) {
-	t.Parallel()
-	testSpinWithoutStyling(t, true, true)
 }

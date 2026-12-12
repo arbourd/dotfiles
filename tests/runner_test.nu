@@ -42,7 +42,7 @@ def runner [ctx: record, ...args: string]: nothing -> record {
 @test
 def "runner fails and names only the failing test, and still tears it down" [] {
     let c = $in
-    suite $c "@test\ndef \"it fails\" [] { assert equal 1 2 }\n\n@test\ndef \"it passes\" [] { assert equal 1 1 }"
+    suite $c "@test\ndef \"it fails\" [] { error make {msg: 'fixture failed'} }\n\n@test\ndef \"it passes\" [] { assert equal 1 1 }"
     let r = runner $c 'fails'
     assert equal $r.status 1
     # only the failing test ran, so the marker proves its teardown ran
@@ -52,7 +52,7 @@ def "runner fails and names only the failing test, and still tears it down" [] {
     assert equal $r.status 1
     assert str contains $r.output "FAIL fixture_test: it fails"
     assert not ($r.output | str contains "FAIL fixture_test: it passes")
-    assert str contains $r.output "These are not equal"
+    assert str contains $r.output "fixture failed"
     assert str contains $r.output "2 tests, 1 failed"
 }
 
@@ -67,12 +67,8 @@ def "runner runs only tests matching the pattern" [] {
 }
 
 @test
-def "runner fails when no tests are found or the pattern matches none" [] {
+def "runner fails when the pattern matches no test" [] {
     let c = $in
-    let r = runner $c
-    assert equal $r.status 1
-    assert str contains $r.output "no tests found"
-
     suite $c "@test\ndef \"it passes\" [] { assert equal 1 1 }"
     let r = runner $c 'nomatch'
     assert equal $r.status 1

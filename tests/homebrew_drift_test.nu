@@ -89,7 +89,7 @@ def "homebrew-drift compare.nu matches tap-qualified names, aliases, and old nam
 }
 
 @test
-def "homebrew-drift compare.nu errors when brew fails" [] {
+def "homebrew-drift compare.nu errors when brew fails or cannot start" [] {
     let c = $in
     _compare_setup $c 'git' 'slack' 'git' 'git' 'slack'
     "#!/bin/sh\necho boom >&2\nexit 1\n" | save -f $"($c.home)/bin/brew"
@@ -98,12 +98,7 @@ def "homebrew-drift compare.nu errors when brew fails" [] {
     assert equal $r.status 1
     assert str contains $r.output boom
     assert not ($r.output | str contains '## Not in Brewfile')
-}
 
-@test
-def "homebrew-drift compare.nu names the brew binary when it cannot start" [] {
-    let c = $in
-    _compare_setup $c 'git' 'slack' 'git' 'git' 'slack'
     rm $"($c.home)/bin/brew"
 
     let r = _compare $c

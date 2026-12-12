@@ -27,11 +27,17 @@ jobs:
           # PRs check out a detached merge ref; pushing the result needs the branch
           ref: ${{ github.head_ref || github.ref_name }}
       - uses: hustcer/setup-nu@1b8faed9a8ff673c8ce0beae243e0b72d0787241 # v3.30
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
 
       - name: Vendor skills
         run: scripts/vendor-skills
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Update embedded file hashes
+        run: go generate ./...
 
       - name: Push the vendored skills to the Renovate PR
         # Only Renovate's own same-repo branches, never a fork or a hand-made branch
@@ -40,7 +46,7 @@ jobs:
           github.event.pull_request.head.repo.full_name == github.repository &&
           startsWith(github.head_ref, 'renovate/')
         run: |
-          git add config/skills
+          git add config/skills internal/history/hashes.json
           git diff --cached --quiet && exit 0
           git -c user.name='github-actions[bot]' -c user.email=41898282+github-actions[bot]@users.noreply.github.com \
             commit -m "Update vendored skills"
@@ -54,5 +60,5 @@ jobs:
           startsWith(github.head_ref, 'renovate/'))
         # -N so a vendored file that was never committed counts as a difference
         run: |
-          git add -N config/skills
+          git add -N config/skills internal/history/hashes.json
           git diff --exit-code

@@ -47,16 +47,6 @@
     },
     {
       "customType": "regex",
-      "description": "Homebrew install script pinned to a commit",
-      "managerFilePatterns": ["install.sh", "internal/install/pins.go"],
-      "matchStrings": ["Homebrew/install/(?<currentDigest>(?:[0-9a-f]{40}|[0-9a-f]{64}))/install\\.sh"],
-      "depNameTemplate": "Homebrew/install",
-      "packageNameTemplate": "https://github.com/Homebrew/install",
-      "currentValueTemplate": "main",
-      "datasourceTemplate": "git-refs"
-    },
-    {
-      "customType": "regex",
       "managerFilePatterns": ["config/agents/claude/settings.jsonc"],
       "matchStrings": ["\"repo\": \"(?<depName>[^\"]+)\",\\s*\"ref\": \"(?<currentValue>[^\".]+\\.[^\"]+)\""],
       "datasourceTemplate": "github-tags"
@@ -78,12 +68,6 @@
     }
   ],
   "packageRules": [
-    {
-      "description": "Homebrew/install moves several times a week, so bump it monthly",
-      "matchDepNames": ["Homebrew/install"],
-      "schedule": ["* * 1 * *"],
-      "updateNotScheduled": false
-    },
     {
       "matchFileNames": ["config/agents/claude/settings.jsonc", "config/agents/codex/config.toml"],
       "description": "git-refs SHA pins have no release timestamp, so don't let the age gate block them",

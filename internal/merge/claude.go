@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 
 	"github.com/arbourd/dotfiles/internal/env"
-	"github.com/arbourd/dotfiles/internal/paths"
 	"github.com/arbourd/dotfiles/internal/ui"
 )
 
@@ -26,7 +25,7 @@ func claudeSettings(u *ui.UI) error {
 	if err != nil {
 		return err
 	}
-	if err := paths.Ensure(filepath.Join(u.Env.Home, ".claude")+"/", 0); err != nil {
+	if err := os.MkdirAll(filepath.Join(u.Env.Home, ".claude"), 0o755); err != nil {
 		return err
 	}
 	for _, file := range files {

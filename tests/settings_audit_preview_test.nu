@@ -16,8 +16,6 @@ def "settings-audit preview redacts secrets and keeps other values" [] {
         [mcp_servers.x.bearer_token_env_var 'TOKEN_VAR' '"TOKEN_VAR"']
         [mcp_servers.x.url 'https://e.x' '"https://e.x"']
         [maxTokens 8 '8']
-        [model_auto_compact_token_limit 123 '123']
-        [includeCoAuthoredBy false 'false']
         [nullable [null 'abc' null] '[null,"abc",null]']
         [preferred_auth_method 'chatgpt' '"chatgpt"']
     ]

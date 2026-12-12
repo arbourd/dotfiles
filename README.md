@@ -1,45 +1,42 @@
 # dotfiles
 
-Automated environment as code.
+Set up and maintain a macOS environment with `dot`.
 
 ## Installation
 
-  1. Install with script
+Install `dot` with Homebrew.
 
-      ```console
-      $ curl -fsSL https://raw.githubusercontent.com/arbourd/dotfiles/main/install.sh | sh
-      ```
+```sh
+brew install arbourd/tap/dot
+```
 
-  1. Run `dot`
+[Homebrew installation guide](https://docs.brew.sh/Installation)
 
-      ```console
-      $ dot --help
-      Sets up and maintains this machine from the dotfiles repository
+Then copy the dotfiles, install packages, and merge application configuration.
 
-      Usage:
-        dot [flags]
-        dot [command]
+```sh
+dot apply
+dot install
+dot merge
+```
 
-      Available Commands:
-        completion  Generate the autocompletion script for the specified shell
-        help        Help about any command
-        init        clones dotfiles to ~/.local/share/dotfiles as a sparse checkout
-        install     installs all packages, or just the targets given
-        link        symlinks dotfiles and removes stale symlinks
-        merge       merges settings into claude, codex and rex, or just the targets given
-        update      updates the dotfiles repository
-        version     prints the dot version and the dotfiles commit sha
+## Updates
 
-      Flags:
-        -h, --help      help for dot
-        -v, --verbose   shows full output instead of spinners
+Run `brew upgrade dot` to get the latest release. Run `dot diff` to preview changes to copied files, then run `dot apply`.
 
-      Use "dot [command] --help" for more information about a command.
-      ```
+If you used a previous release, apply replaces links to the old dotfiles clone and removes retired skill links. You can remove the old clone by hand after the migration.
+
+## Local development
+
+Set `DOT_DIR` to your checkout when you preview or apply local edits.
+
+```sh
+DOT_DIR="$PWD" go run ./cmd/dot diff
+DOT_DIR="$PWD" go run ./cmd/dot apply
+```
+
+After you edit an embedded file, run `go generate ./...` to record the new hashes. Include `internal/history/hashes.json` with your change. See [ARCHITECTURE.md](ARCHITECTURE.md) for the copy rules.
 
 ## Merge previews
 
-Run `dot merge claude --dry-run` or `dot merge codex --dry-run` to preview
-settings changes without writing files or updating marketplaces. It prints a
-JSON array of each file pair’s `repo_path`, `live_path`, `repo`, `live`, and
-`merged` values. The preview includes raw settings values.
+Run `dot merge claude --dry-run` or `dot merge codex --dry-run` to preview changes without writing files or updating marketplaces. The JSON output includes the repository, live, and merged values for each file pair.

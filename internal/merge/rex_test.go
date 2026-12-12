@@ -46,7 +46,7 @@ func TestRexRunsSettingsScript(t *testing.T) {
 			t.Parallel()
 			e := envtest.New(t)
 			e.Fake.Succeed("defaults")
-			e.Fake.Handle(script, func(c env.Cmd) error {
+			e.Fake.Handle("sh", func(c env.Cmd) error {
 				_, _ = io.WriteString(c.Stdout, "ran\n")
 				if tt.fail {
 					return errors.New("exit status 1")
@@ -61,8 +61,8 @@ func TestRexRunsSettingsScript(t *testing.T) {
 			if got := e.Out.String(); got != "ran\n"+tt.wantOut {
 				t.Errorf("output = %q", got)
 			}
-			if got := e.Fake.Lines(); len(got) != 2 || got[0] != "defaults read com.superlogical.rex" || got[1] != script {
-				t.Errorf("ran %v, want defaults read then %s", got, script)
+			if got := e.Fake.Lines(); len(got) != 2 || got[0] != "defaults read com.superlogical.rex" || got[1] != "sh "+script {
+				t.Errorf("ran %v, want defaults read then sh %s", got, script)
 			}
 		})
 	}

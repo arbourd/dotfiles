@@ -96,9 +96,9 @@ jobs:
         run: DOT_DIR=$PWD bin/dot install brew
 
       - if: ${{ matrix.job == 'config' }}
-        name: Link and install configuration
+        name: Apply and install configuration
         run: |
-          DOT_DIR=$PWD bin/dot link
+          DOT_DIR=$PWD bin/dot apply --force
           DOT_DIR=$PWD bin/dot install defaults fisher vim
 
   lint:

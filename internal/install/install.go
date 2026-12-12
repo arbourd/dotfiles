@@ -4,6 +4,7 @@ package install
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,7 +14,6 @@ import (
 	"time"
 
 	"github.com/arbourd/dotfiles/internal/env"
-	"github.com/arbourd/dotfiles/internal/paths"
 	"github.com/arbourd/dotfiles/internal/ui"
 )
 
@@ -38,58 +38,23 @@ func fetch(ctx context.Context, url string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("download %s: %w", url, err)
 	}
-	defer func() { _ = resp.Body.Close() }()
+	defer resp.Body.Close() //nolint:errcheck // a close error changes nothing for a read
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("download %s: %s", url, resp.Status)
 	}
 	return io.ReadAll(resp.Body)
 }
 
-// BrewPaths are where the Homebrew installer puts brew on Apple silicon and Intel.
-var BrewPaths = []string{"/opt/homebrew/bin/brew", "/usr/local/bin/brew"}
-
-// Brew installs Homebrew if missing, then bundles the Brewfile.
+// Brew bundles the Brewfile with Homebrew.
 func Brew(ctx context.Context, u *ui.UI) error {
 	u.Log("Homebrew")
-	brew := "brew"
-	if !env.Has(u.Env.Runner, "brew") {
-		script, err := fetch(ctx, BrewInstallURL)
-		if err != nil {
-			return err
-		}
-		// The installer prompts, so it needs the real terminal.
-		err = u.Env.Runner.Run(ctx, env.Cmd{
-			Name:   "/bin/bash",
-			Args:   []string{"-c", string(script)},
-			Stdin:  os.Stdin,
-			Stdout: u.Env.Stdout,
-			Stderr: u.Env.Stderr,
-		})
-		if err != nil {
-			return fmt.Errorf("install homebrew: %w", err)
-		}
-		// The installer cannot change this process's PATH, so find brew where it installs it
-		// and put its dir on PATH for later steps such as fisher, which need brew and its tools.
-		if !env.Has(u.Env.Runner, "brew") {
-			found := false
-			for _, p := range BrewPaths {
-				if fi, err := os.Stat(p); err == nil && !fi.IsDir() {
-					brew, found = p, true
-					if err := os.Setenv("PATH", filepath.Dir(p)+string(os.PathListSeparator)+os.Getenv("PATH")); err != nil {
-						return fmt.Errorf("add %s to PATH: %w", filepath.Dir(p), err)
-					}
-					break
-				}
-			}
-			if !found {
-				return fmt.Errorf("homebrew installed but brew not found in %s", strings.Join(BrewPaths, " or "))
-			}
-		}
+	if err := require(u, "brew"); err != nil {
+		return err
 	}
 	u.Status(ui.OK, "homebrew installed")
 
 	return u.SpinCmd(ctx, "homebrew packages", env.Cmd{
-		Name: brew,
+		Name: "brew",
 		Args: []string{"bundle", "--file", filepath.Join(u.Dir, brewfile)},
 		Env:  []string{"HOMEBREW_BUNDLE_NO_LOCK=1"},
 	})
@@ -98,13 +63,13 @@ func Brew(ctx context.Context, u *ui.UI) error {
 // Defaults applies the macOS defaults in config/macos/defaults.sh.
 func Defaults(ctx context.Context, u *ui.UI) error {
 	u.Log("macOS defaults")
-	return u.SpinCmd(ctx, "macos defaults", env.Cmd{Name: filepath.Join(u.Dir, macOSScript)})
+	return u.SpinCmd(ctx, "macos defaults", env.Cmd{Name: "sh", Args: []string{filepath.Join(u.Dir, macOSScript)}})
 }
 
 // Fisher installs Fisher and updates all fish plugins.
 func Fisher(ctx context.Context, u *ui.UI) error {
 	// curl stays because `fisher update` downloads plugins with it.
-	if err := require(u, "brew", "curl", "git"); err != nil {
+	if err := require(u, "brew", "curl"); err != nil {
 		return err
 	}
 
@@ -117,25 +82,13 @@ func Fisher(ctx context.Context, u *ui.UI) error {
 
 	fishDir := filepath.Join(u.Env.Home, ".config", "fish")
 	if _, err := os.Stat(filepath.Join(fishDir, "fish_plugins")); err != nil {
-		return fmt.Errorf("~/.config/fish/fish_plugins not found; run 'dot link' first")
+		return errors.New("~/.config/fish/fish_plugins not found; run 'dot apply' first")
 	}
 
-	if err := paths.Ensure(filepath.Join(fishDir, "functions")+"/", 0); err != nil {
+	if err := os.MkdirAll(filepath.Join(fishDir, "functions"), 0o755); err != nil {
 		return err
 	}
 	// fisher's version is pinned in fish_plugins; `fisher install` would conflict with an existing fisher.
-	// Only a managed sparse clone is restored: a full dev clone may hold the owner's uncommitted edits.
-	if sparseClone(ctx, u) {
-		if err := u.Env.Runner.Run(ctx, env.Cmd{
-			Name:   "git",
-			Args:   []string{"-C", u.Dir, "checkout", fishPlugins},
-			Stdout: u.Env.Stdout,
-			Stderr: u.Env.Stderr,
-		}); err != nil {
-			return fmt.Errorf("restore %s: %w", fishPlugins, err)
-		}
-	}
-
 	// Downloading here makes a failed fetch an error; fish's `&&` only checks `source`.
 	// FisherVersion matches the fisher pin in config/sh/fish_plugins, which `fisher update` keeps.
 	script, err := fetch(ctx, FisherBaseURL+"/"+FisherCommit+"/functions/fisher.fish")
@@ -147,17 +100,6 @@ func Fisher(ctx context.Context, u *ui.UI) error {
 		Args:  []string{"-c", "source - && fisher update"},
 		Stdin: bytes.NewReader(script),
 	})
-}
-
-// sparseClone reports whether the dotfiles directory is a sparse checkout, as `dot init` makes.
-func sparseClone(ctx context.Context, u *ui.UI) bool {
-	var out bytes.Buffer
-	err := u.Env.Runner.Run(ctx, env.Cmd{
-		Name:   "git",
-		Args:   []string{"-C", u.Dir, "config", "--bool", "--get", "core.sparseCheckout"},
-		Stdout: &out,
-	})
-	return err == nil && strings.TrimSpace(out.String()) == "true"
 }
 
 // Vim installs vim-plug and updates every Vim plugin, and Neovim's vim.pack plugins when installed.
@@ -176,7 +118,7 @@ func nvim(ctx context.Context, u *ui.UI) error {
 	const config = ".config/nvim/init.lua"
 	u.Log("Neovim")
 	if _, err := os.Stat(filepath.Join(u.Env.Home, config)); err != nil {
-		return fmt.Errorf("~/%s not found; run 'dot link' first", config)
+		return fmt.Errorf("~/%s not found; run 'dot apply' first", config)
 	}
 	return runEditor(ctx, u, "nvim plugins", env.Cmd{
 		Name: "nvim",
@@ -191,11 +133,11 @@ func plug(ctx context.Context, u *ui.UI) error {
 
 	u.Log("Vim")
 	if _, err := os.Stat(filepath.Join(u.Env.Home, ".vim/vimrc")); err != nil {
-		return fmt.Errorf("~/.vim/vimrc not found; run 'dot link' first")
+		return errors.New("~/.vim/vimrc not found; run 'dot apply' first")
 	}
 
 	autoload := filepath.Join(u.Env.Home, ".vim/autoload")
-	if err := paths.Ensure(autoload+"/", 0); err != nil {
+	if err := os.MkdirAll(autoload, 0o755); err != nil {
 		return err
 	}
 	err := u.Spin("vim-plug", func(_, _ io.Writer) error {

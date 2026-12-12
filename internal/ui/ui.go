@@ -3,6 +3,7 @@ package ui
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -17,13 +18,13 @@ import (
 type Kind string
 
 const (
-	Linked  Kind = "linked"
-	Merged  Kind = "merged"
-	Updated Kind = "updated"
-	OK      Kind = "ok"
-	Removed Kind = "removed"
-	Skipped Kind = "skipped"
-	Warn    Kind = "warn"
+	Merged   Kind = "merged"
+	Updated  Kind = "updated"
+	OK       Kind = "ok"
+	Removed  Kind = "removed"
+	Skipped  Kind = "skipped"
+	Warn     Kind = "warn"
+	Conflict Kind = "conflict"
 )
 
 // UI writes dot's output to the configured streams.
@@ -76,12 +77,14 @@ func (u *UI) Status(kind Kind, detail string) {
 
 	marker, color := "•", 244
 	switch kind {
-	case Linked, Merged, Updated, OK:
+	case Merged, Updated, OK:
 		marker, color = "✓", 108
 	case Removed:
 		marker, color = "–", 67
 	case Skipped, Warn:
 		marker, color = "!", 179
+	case Conflict:
+		marker, color = "✗", 167
 	}
 	fmt.Fprintf(u.Env.Stdout, "\x1b[38;5;%dm%s\x1b[0m %-8s \x1b[38;5;244m%s\x1b[0m\n", color, marker, kind, detail)
 }
@@ -140,10 +143,7 @@ var frames = []string{"⣾", "⣽", "⣻", "⢿", "⡿", "⣟", "⣯", "⣷"}
 
 // spinner draws frames until stop is called, then clears the line.
 func (u *UI) spinner(title string) (stop func()) {
-	interval := u.FrameInterval
-	if interval == 0 {
-		interval = 100 * time.Millisecond
-	}
+	interval := cmp.Or(u.FrameInterval, 100*time.Millisecond)
 	done := make(chan struct{})
 	var wg sync.WaitGroup
 	wg.Go(func() {
