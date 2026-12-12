@@ -13,9 +13,6 @@ const VimPlugCommit = "4c4e56b5f7384369927a075804b6a17de7644edd"
 const FisherVersion = "4.4.8"
 const FisherCommit = "a04308be92daa6cfecdbb0ca58b1e8508664cff2"
 
-// BrewInstallURL is the Homebrew installer pinned to a Homebrew/install commit.
-var BrewInstallURL = "https://raw.githubusercontent.com/Homebrew/install/6cb910c93f8194b1661a490278a488482399d380/install.sh"
-
 // VimPlugURL is the pinned vim-plug script.
 var VimPlugURL = "https://raw.githubusercontent.com/junegunn/vim-plug/" + VimPlugCommit + "/plug.vim"
 

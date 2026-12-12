@@ -45,51 +45,16 @@ func fetch(ctx context.Context, url string) ([]byte, error) {
 	return io.ReadAll(resp.Body)
 }
 
-// BrewPaths are where the Homebrew installer puts brew on Apple silicon and Intel.
-var BrewPaths = []string{"/opt/homebrew/bin/brew", "/usr/local/bin/brew"}
-
-// Brew installs Homebrew if missing, then bundles the Brewfile.
+// Brew bundles the Brewfile with Homebrew.
 func Brew(ctx context.Context, u *ui.UI) error {
 	u.Log("Homebrew")
-	brew := "brew"
-	if !env.Has(u.Env.Runner, "brew") {
-		script, err := fetch(ctx, BrewInstallURL)
-		if err != nil {
-			return err
-		}
-		// The installer prompts, so it needs the real terminal.
-		err = u.Env.Runner.Run(ctx, env.Cmd{
-			Name:   "/bin/bash",
-			Args:   []string{"-c", string(script)},
-			Stdin:  os.Stdin,
-			Stdout: u.Env.Stdout,
-			Stderr: u.Env.Stderr,
-		})
-		if err != nil {
-			return fmt.Errorf("install homebrew: %w", err)
-		}
-		// The installer cannot change this process's PATH, so find brew where it installs it
-		// and put its dir on PATH for later steps such as fisher, which need brew and its tools.
-		if !env.Has(u.Env.Runner, "brew") {
-			found := false
-			for _, p := range BrewPaths {
-				if fi, err := os.Stat(p); err == nil && !fi.IsDir() {
-					brew, found = p, true
-					if err := os.Setenv("PATH", filepath.Dir(p)+string(os.PathListSeparator)+os.Getenv("PATH")); err != nil {
-						return fmt.Errorf("add %s to PATH: %w", filepath.Dir(p), err)
-					}
-					break
-				}
-			}
-			if !found {
-				return fmt.Errorf("homebrew installed but brew not found in %s", strings.Join(BrewPaths, " or "))
-			}
-		}
+	if err := require(u, "brew"); err != nil {
+		return err
 	}
 	u.Status(ui.OK, "homebrew installed")
 
 	return u.SpinCmd(ctx, "homebrew packages", env.Cmd{
-		Name: brew,
+		Name: "brew",
 		Args: []string{"bundle", "--file", filepath.Join(u.Dir, brewfile)},
 		Env:  []string{"HOMEBREW_BUNDLE_NO_LOCK=1"},
 	})

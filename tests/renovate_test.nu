@@ -37,11 +37,6 @@ def "renovate managers for internal/install/pins.go match every pin, and config/
     assert equal ($fisher | first | get currentDigest) $fc
     assert equal ($fisher | first | get datasource) "github-tags"
     assert str contains (open --raw $"($DOTFILES)/config/sh/fish_plugins") $"jorgebucaran/fisher@($fv)\n"
-
-    let brew_commit = $pins | parse --regex 'var BrewInstallURL = "https://raw\.githubusercontent\.com/Homebrew/install/(?<c>[0-9a-f]{40})/install\.sh"' | get c
-    let brew = $found | where {|g| $g.depName? == null }
-    assert equal ($brew | length) 1
-    assert equal ($brew | get currentDigest) $brew_commit
 }
 
 @test

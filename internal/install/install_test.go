@@ -83,60 +83,6 @@ func TestBrewBundlesWithoutLockfile(t *testing.T) {
 	}
 }
 
-func TestBrewInstallsWhenMissing(t *testing.T) {
-	serve(t, &BrewInstallURL, "echo installer")
-	u, e := newUI(t, false)
-	e.Fake.Handle("/bin/bash", func(env.Cmd) error { e.Fake.Succeed("brew"); return nil })
-
-	if err := Brew(context.Background(), u); err != nil {
-		t.Fatal(err)
-	}
-	want := []string{"/bin/bash -c echo installer", "brew bundle --file " + u.Dir + "/config/homebrew/Brewfile"}
-	if lines := e.Fake.Lines(); !slices.Equal(lines, want) {
-		t.Fatalf("lines = %q", lines)
-	}
-}
-
-func TestBrewFallsBackToInstallPath(t *testing.T) {
-	serve(t, &BrewInstallURL, "echo installer")
-	bin := filepath.Join(t.TempDir(), "bin")
-	fallback := filepath.Join(bin, "brew")
-	write(t, fallback, "")
-	old := BrewPaths
-	BrewPaths = []string{filepath.Join(bin, "missing", "brew"), fallback}
-	t.Cleanup(func() { BrewPaths = old })
-	t.Setenv("PATH", "/usr/bin:/bin") // Brew prepends to the process PATH; restored afterwards
-
-	u, e := newUI(t, false)
-	e.Fake.Succeed("/bin/bash") // brew stays off PATH
-	e.Fake.Succeed(fallback)
-
-	if err := Brew(context.Background(), u); err != nil {
-		t.Fatal(err)
-	}
-	want := []string{"/bin/bash -c echo installer", fallback + " bundle --file " + u.Dir + "/config/homebrew/Brewfile"}
-	if lines := e.Fake.Lines(); !slices.Equal(lines, want) {
-		t.Fatalf("lines = %q, want %q", lines, want)
-	}
-	// Later steps in the same run (fisher's require("brew")) look brew up on the process PATH.
-	if path := os.Getenv("PATH"); path != bin+":/usr/bin:/bin" {
-		t.Errorf("PATH = %q, want %s prepended", path, bin)
-	}
-}
-
-func TestBrewFailsWhenInstalledBrewIsMissing(t *testing.T) {
-	serve(t, &BrewInstallURL, "echo installer")
-	old := BrewPaths
-	BrewPaths = []string{filepath.Join(t.TempDir(), "brew")}
-	t.Cleanup(func() { BrewPaths = old })
-	u, e := newUI(t, false)
-	e.Fake.Succeed("/bin/bash")
-
-	if err := Brew(context.Background(), u); err == nil {
-		t.Fatal("Brew succeeded without finding brew")
-	}
-}
-
 func TestFisherRunsPinnedScript(t *testing.T) {
 	u, e := newUI(t, false)
 	write(t, filepath.Join(e.Home, ".config", "fish", "fish_plugins"), "")
