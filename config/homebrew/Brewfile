@@ -65,7 +65,6 @@ brew 'opentofu'
 brew 'parallel'
 brew 'pinentry-mac'
 brew 'procs'
-brew 'alienxp03/tap/raptor', trusted: true
 brew 'riff'
 brew 'ripgrep'
 brew 'rustup'
