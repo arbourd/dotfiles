@@ -56,7 +56,7 @@ Change vendored skills upstream or through their pins in `scripts/vendor-skills.
 
 A skill in `config/skills/` without a `vendor-skills.json` entry is local. Edit it in place.
 
-Keep manual review for Renovate's grouped `vendored skills` PR. If the PR adds or removes a skill file, update `skillFiles` in `internal/apply/files.go`. Preserve the `.github/workflows/skills.yml` guard: commit regenerated files only on Renovate's own same-repository `renovate/` PRs.
+Keep manual review for Renovate's grouped `vendored skills` PR. If the PR adds or removes a skill file, update `skillFiles` in `internal/apply/files.go`. Preserve the `.github/workflows/generate.yml` guard: commit regenerated files only on PRs that Renovate opens.
 
 ## Shell
 

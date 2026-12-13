@@ -1,0 +1,75 @@
+name: generate
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/generate.yml
+      - config/**
+      - scripts/vendor-skills.json
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generate:
+    if: github.event.pull_request.user.login == 'renovate[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+
+    steps:
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app-token
+        with:
+          client-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.head_ref }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: changes
+        with:
+          filters: |
+            skills:
+              - scripts/vendor-skills.json
+      - if: steps.changes.outputs.skills == 'true'
+        uses: hustcer/setup-nu@1b8faed9a8ff673c8ce0beae243e0b72d0787241 # v3.30
+
+      - name: Vendor skills
+        if: steps.changes.outputs.skills == 'true'
+        run: scripts/vendor-skills
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Update embedded file hashes
+        run: go generate ./...
+
+      - name: Pick commit message
+        id: message
+        run: |
+          if [ "${{ steps.changes.outputs.skills }}" = true ]; then
+            echo "text=skills: Update vendored skills" >> "$GITHUB_OUTPUT"
+          else
+            echo "text=history: Update embedded file hashes" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit to the Renovate PR
+        uses: planetscale/ghcommit-action@a6b150b81dca5dd027baa898604418eec9e11465 # v0.2.22
+        with:
+          commit_message: ${{ steps.message.outputs.text }}
+          repo: ${{ github.repository }}
+          branch: ${{ github.head_ref }}
+          file_pattern: config/skills internal/history/hashes.json
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
