@@ -4,6 +4,8 @@
   "gitIgnoredAuthors": ["368611723+dotf-bot[bot]@users.noreply.github.com"],
   "enabledManagers": ["custom.regex", "github-actions", "gomod"],
   "postUpdateOptions": ["gomodTidy"],
+  "semanticCommits": "disabled",
+  "commitMessageAction": "Update",
   "customManagers": [
     {
       "customType": "regex",
@@ -74,7 +76,8 @@
       "minimumReleaseAge": "7 days",
       "minimumReleaseAgeBehaviour": "timestamp-optional",
       "automerge": false,
-      "groupName": "agent plugins"
+      "groupName": "agent plugins",
+      "commitMessagePrefix": "skills:"
     },
     {
       "matchManagers": ["github-actions"],
@@ -84,7 +87,8 @@
     {
       "matchManagers": ["gomod"],
       "minimumReleaseAge": "7 days",
-      "automerge": false
+      "automerge": false,
+      "commitMessagePrefix": "go:"
     },
     {
       "matchManagers": ["gomod"],
@@ -102,7 +106,21 @@
       "matchManagers": ["custom.regex"],
       "matchFileNames": ["scripts/vendor-skills.json"],
       "groupName": "vendored skills",
-      "automerge": false
+      "automerge": false,
+      "commitMessagePrefix": "skills:"
+    },
+    {
+      "matchFileNames": [".github/workflows/**"],
+      "commitMessagePrefix": "ci:"
+    },
+    {
+      "matchFileNames": ["internal/install/pins.go"],
+      "commitMessagePrefix": "dot:"
+    },
+    {
+      "description": "Fisher is pinned in pins.go and fish_plugins, so one branch updates both",
+      "matchPackageNames": ["jorgebucaran/fisher"],
+      "commitMessagePrefix": "sh:"
     },
     {
       "description": "Update skills by version only, not digest",
