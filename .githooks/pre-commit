@@ -1,0 +1,13 @@
+#!/bin/sh
+
+hashes=internal/history/hashes.json
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/dot-pre-commit.XXXXXX") || exit 1
+trap 'rm -rf "$tmpdir"' EXIT
+trap 'exit 1' HUP INT TERM
+
+git checkout-index --all --prefix="$tmpdir/" || exit 1
+(cd "$tmpdir" && go generate ./...) || exit 1
+git --work-tree="$tmpdir" diff --quiet -- "$hashes" && exit 0
+
+printf '%s\n' "$hashes is dirty. Run: 'go generate ./...'" >&2
+exit 1

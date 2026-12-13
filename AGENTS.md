@@ -66,7 +66,7 @@ Keep private environment variables in `~/.config/fish/private.fish` and private 
 
 ## Testing
 
-After changing an embedded file, run `go generate ./...`. Commit `internal/history/hashes.json` with the change.
+Commit `go generate ./...` output with each embedded file change. `.githooks/pre-commit` rejects commits with stale hashes.
 
 After any change, run `go test ./...` and `tests/run`. Go tests cover dot. The nu suites in `tests/` cover repository configuration and Renovate.
 

@@ -35,7 +35,7 @@ DOT_DIR="$PWD" go run ./cmd/dot diff
 DOT_DIR="$PWD" go run ./cmd/dot apply
 ```
 
-After you edit an embedded file, run `go generate ./...` to record the new hashes. Include `internal/history/hashes.json` with your change. See [ARCHITECTURE.md](ARCHITECTURE.md) for the copy rules.
+Changes to `config/` require updated file hashes. Run `go generate ./...` and stage `internal/history/hashes.json`.
 
 ## Merge previews
 
