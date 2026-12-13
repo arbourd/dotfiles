@@ -37,6 +37,8 @@
 	autoStash = true
 [rebase]
 	autoStash = true
+[remote]
+	pushDefault = origin
 [url "https://github.com/"]
 	insteadOf = http://github.com/
 	insteadOf = git://github.com/
