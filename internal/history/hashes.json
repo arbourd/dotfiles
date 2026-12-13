@@ -13,6 +13,7 @@
     "a1278ba0d3a785d54aa3bb0ccedda78976052199f4c01d5ddd20e1459c7c3ee9"
   ],
   "config/agents/claude/settings.jsonc": [
+    "3f950523718b4bb2bbc46f423f85f7b0fb9485bd311af97d8147a8ec633ea8d7",
     "df27c5a19d012f41660f38141332ff5007de6c6f82a3be1157158fe59320ec69",
     "e2339ca8e337272bd68b3c399d56b18ce39a5389cf0394f55d70c838b17fc69a"
   ],
@@ -21,6 +22,7 @@
   ],
   "config/agents/codex/config.toml": [
     "6dd4d697c6a1f2062ba216c8337d8f86e992c637974a7059d886616a31cfa828",
+    "cdd08cee6ed22e902e567a563f2cf8d982b4959d1c0a3b54886f0906a8772d33",
     "fa90419ea3af8d92202af6b6c402c283dfa9d4a5d83ebf9ff1fe1271eadbd587"
   ],
   "config/agents/personas/.gitkeep": [
