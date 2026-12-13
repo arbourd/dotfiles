@@ -18,14 +18,23 @@ concurrency:
 jobs:
   vendor:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
 
     steps:
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app-token
+        if: >-
+          github.event.pull_request.user.login == 'renovate[bot]' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          startsWith(github.head_ref, 'renovate/')
+        with:
+          client-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # PRs check out a detached merge ref; pushing the result needs the branch
           ref: ${{ github.head_ref || github.ref_name }}
+          token: ${{ steps.app-token.outputs.token || github.token }}
       - uses: hustcer/setup-nu@1b8faed9a8ff673c8ce0beae243e0b72d0787241 # v3.30
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -45,12 +54,13 @@ jobs:
           github.event.pull_request.user.login == 'renovate[bot]' &&
           github.event.pull_request.head.repo.full_name == github.repository &&
           startsWith(github.head_ref, 'renovate/')
-        run: |
-          git add config/skills internal/history/hashes.json
-          git diff --cached --quiet && exit 0
-          git -c user.name='github-actions[bot]' -c user.email=41898282+github-actions[bot]@users.noreply.github.com \
-            commit -m "Update vendored skills"
-          git push
+        uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7.3.1
+        with:
+          commit_message: Update vendored skills
+          file_pattern: config/skills internal/history/hashes.json
+          commit_user_name: dotf-bot[bot]
+          commit_user_email: 368611723+dotf-bot[bot]@users.noreply.github.com
+          commit_author: dotf-bot[bot] <368611723+dotf-bot[bot]@users.noreply.github.com>
 
       - name: Check skills match upstream
         if: >-
