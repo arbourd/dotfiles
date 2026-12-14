@@ -108,7 +108,7 @@ cask 'firefox'
 cask 'home-operations/tap/flate', trusted: true
 cask 'ghostty'
 cask 'google-chrome'
-cask 'anomalyco/tap/hex', trusted: true
+cask 'anomaly-hex'
 cask 'httpie-desktop'
 cask 'kap'
 cask 'logi-options+'
