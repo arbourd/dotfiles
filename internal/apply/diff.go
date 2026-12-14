@@ -3,6 +3,7 @@ package apply
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/arbourd/dotfiles/internal/ui"
+	"znkr.io/diff/textdiff"
 )
 
 // Diff shows file changes, conflicts, and removals without writing to disk.
@@ -21,6 +23,10 @@ func Diff(u *ui.UI) error {
 	}
 
 	out := bufio.NewWriter(u.Env.Stdout)
+	options := []textdiff.Option{textdiff.IndentHeuristic()}
+	if u.Color() {
+		options = append(options, textdiff.TerminalColors())
+	}
 	var counts [conflict + 1]int
 	for _, c := range planned.changes {
 		counts[c.action]++
@@ -39,19 +45,21 @@ func Diff(u *ui.UI) error {
 		if c.action == conflict {
 			fmt.Fprintf(out, "Conflict: %s\n", c.dst)
 		}
-		fmt.Fprintf(out, "--- %s\n+++ b/%s\n", before, c.dst)
 		if c.action != create && mode.IsRegular() && mode.Perm() != c.mode {
 			fmt.Fprintf(out, "mode %04o -> %04o\n", mode.Perm(), c.mode)
 		}
-		unifiedDiff(out, old, string(c.data))
+		if err := writeUnified(out, before, "b/"+c.dst, old, string(c.data), options); err != nil {
+			return err
+		}
 	}
 	for _, f := range planned.stale {
 		old, _, err := diffContents(filepath.Join(home, f.rel))
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "--- a/%s\n+++ /dev/null\n", f.rel)
-		unifiedDiff(out, old, "")
+		if err := writeUnified(out, "a/"+f.rel, "/dev/null", old, "", options); err != nil {
+			return err
+		}
 	}
 	if counts[keep] == len(planned.changes) && len(planned.stale) == 0 {
 		fmt.Fprintln(out, "No changes.")
@@ -60,6 +68,18 @@ func Diff(u *ui.UI) error {
 			counts[create], counts[write], len(planned.stale), counts[conflict])
 	}
 	return out.Flush()
+}
+
+// writeUnified writes a unified diff and keeps the header when only the mode differs.
+func writeUnified(w io.Writer, before, after, old, next string, opts []textdiff.Option) error {
+	opts = slices.Concat(opts, []textdiff.Option{textdiff.UnifiedHeader(before, after)})
+	if old == next {
+		// The library omits the header for equal contents, so take it from a placeholder diff.
+		lines := strings.SplitAfterN(textdiff.Unified("", "\n", opts...), "\n", 3)
+		_, err := io.WriteString(w, lines[0]+lines[1])
+		return err
+	}
+	return textdiff.WriteUnified(w, old, next, opts...)
 }
 
 func diffContents(path string) (string, fs.FileMode, error) {
@@ -77,102 +97,4 @@ func diffContents(path string) (string, fs.FileMode, error) {
 	}
 	data, err := os.ReadFile(path)
 	return string(data), mode, err
-}
-
-// unifiedDiff groups changes into hunks with three lines of context.
-func unifiedDiff(out *bufio.Writer, old, next string) {
-	a, b := diffLines(old), diffLines(next)
-	lcs := make([][]int, len(a)+1)
-	for i := range lcs {
-		lcs[i] = make([]int, len(b)+1)
-	}
-	for i := len(a) - 1; i >= 0; i-- {
-		for j := len(b) - 1; j >= 0; j-- {
-			if a[i] == b[j] {
-				lcs[i][j] = 1 + lcs[i+1][j+1]
-			} else {
-				lcs[i][j] = max(lcs[i+1][j], lcs[i][j+1])
-			}
-		}
-	}
-	type line struct {
-		prefix byte
-		text   string
-	}
-	lines := make([]line, 0, max(len(a), len(b)))
-	for i, j := 0, 0; i < len(a) || j < len(b); {
-		switch {
-		case i < len(a) && j < len(b) && a[i] == b[j]:
-			lines = append(lines, line{' ', a[i]})
-			i++
-			j++
-		case i < len(a) && (j == len(b) || lcs[i+1][j] >= lcs[i][j+1]):
-			lines = append(lines, line{'-', a[i]})
-			i++
-		default:
-			lines = append(lines, line{'+', b[j]})
-			j++
-		}
-	}
-
-	const context = 3
-	oldLine, newLine, previousEnd := 0, 0, 0
-	for i := 0; i < len(lines); {
-		if lines[i].prefix == ' ' {
-			i++
-			continue
-		}
-		start, end := max(0, i-context), min(len(lines), i+context+1)
-		for i++; i < len(lines) && i-context <= end; i++ {
-			if lines[i].prefix != ' ' {
-				end = min(len(lines), i+context+1)
-			}
-		}
-
-		oldLine += start - previousEnd
-		newLine += start - previousEnd
-		oldCount, newCount := 0, 0
-		for _, l := range lines[start:end] {
-			if l.prefix != '+' {
-				oldCount++
-			}
-			if l.prefix != '-' {
-				newCount++
-			}
-		}
-		fmt.Fprintf(out, "@@ -%s +%s @@\n", diffRange(oldLine, oldCount), diffRange(newLine, newCount))
-		for _, l := range lines[start:end] {
-			diffLine(out, l.prefix, l.text)
-		}
-		oldLine += oldCount
-		newLine += newCount
-		previousEnd = end
-	}
-}
-
-func diffRange(linesBefore, count int) string {
-	switch count {
-	case 0:
-		return fmt.Sprintf("%d,0", linesBefore)
-	case 1:
-		return fmt.Sprint(linesBefore + 1)
-	default:
-		return fmt.Sprintf("%d,%d", linesBefore+1, count)
-	}
-}
-
-func diffLines(data string) []string {
-	lines := slices.Collect(strings.SplitAfterSeq(data, "\n"))
-	if lines[len(lines)-1] == "" {
-		lines = lines[:len(lines)-1]
-	}
-	return lines
-}
-
-func diffLine(out *bufio.Writer, prefix byte, line string) {
-	out.WriteByte(prefix)
-	out.WriteString(line)
-	if !strings.HasSuffix(line, "\n") {
-		out.WriteString("\n\\ No newline at end of file\n")
-	}
 }
