@@ -203,6 +203,58 @@ func TestRemoveStale(t *testing.T) {
 	}
 }
 
+func TestDiffHunks(t *testing.T) {
+	e := envtest.New(t)
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, dotfiles.FS); err != nil {
+		t.Fatal(err)
+	}
+	u := ui.New(e.Env, dir, false)
+	if err := Apply(u, false); err != nil {
+		t.Fatal(err)
+	}
+
+	gitConfig := filepath.Join(e.Home, ".config/git/config")
+	data, err := os.ReadFile(gitConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.SplitAfter(string(data), "\n")
+	const n = 10 // 1-based, with 3 lines of context on both sides
+	orig := lines[n-1]
+	lines[n-1] = "local edit\n"
+	if err := os.WriteFile(gitConfig, []byte(strings.Join(lines, "")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	const nuConfig = "Library/Application Support/nushell/config.nu"
+	if err := os.WriteFile(filepath.Join(e.Home, nuConfig), []byte("local edit\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	staleLink := filepath.Join(e.Home, ".agents/skills/old-skill")
+	if err := os.Symlink(filepath.Join(oldClonePath(e.Env), "config/skills/old-skill"), staleLink); err != nil {
+		t.Fatal(err)
+	}
+
+	e.Out.Reset()
+	if err := Diff(u); err != nil {
+		t.Fatal(err)
+	}
+	out := e.Out.String()
+	for _, want := range []string{
+		"--- a/.config/git/config\n+++ b/.config/git/config\n@@ -7,7 +7,7 @@\n",
+		"-local edit\n+" + orig,
+		"--- a/.agents/skills/old-skill\n+++ /dev/null\n@@ -1 +0,0 @@\n-symlink to ",
+		"--- a/" + nuConfig + "\t\n+++ b/" + nuConfig + "\t\n@@ ",
+		"0 creates, 0 updates, 1 removes, 2 conflicts",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("Diff() omitted %q in:\n%s", want, out)
+		}
+	}
+}
+
 func TestDiffAgreesWithPlan(t *testing.T) {
 	e := envtest.New(t)
 	dir := t.TempDir()
@@ -222,6 +274,10 @@ func TestDiffAgreesWithPlan(t *testing.T) {
 	if err := os.Chmod(filepath.Join(e.Home, ".bash_profile"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	const nuConfig = "Library/Application Support/nushell/config.nu"
+	if err := os.Chmod(filepath.Join(e.Home, nuConfig), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	const edited = "local edit"
 	if err := os.WriteFile(filepath.Join(e.Home, ".bash_profile"), []byte(edited), 0o644); err != nil {
 		t.Fatal(err)
@@ -233,10 +289,11 @@ func TestDiffAgreesWithPlan(t *testing.T) {
 	out := e.Out.String()
 	for _, want := range []string{
 		"--- /dev/null\n+++ b/.bashrc\n",
-		"--- a/.zshrc\n+++ b/.zshrc\nmode 0600 -> 0644",
-		"--- a/.bash_profile\n+++ b/.bash_profile\nmode 0600 -> 0644\n",
+		"mode 0600 -> 0644\n--- a/.zshrc\n+++ b/.zshrc\n",
+		"mode 0600 -> 0644\n--- a/.bash_profile\n+++ b/.bash_profile\n@@ ",
+		"mode 0600 -> 0644\n--- a/" + nuConfig + "\t\n+++ b/" + nuConfig + "\t\n",
 		"-local edit\n\\ No newline at end of file",
-		"1 creates, 1 updates, 0 removes, 1 conflicts",
+		"1 creates, 2 updates, 0 removes, 1 conflicts",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("Diff() omitted %q", want)
@@ -253,5 +310,41 @@ func TestDiffAgreesWithPlan(t *testing.T) {
 	}
 	if info, err := os.Stat(filepath.Join(e.Home, ".zshrc")); err != nil || info.Mode().Perm() != 0o644 {
 		t.Errorf("mode repair failed: %v, %v", info, err)
+	}
+}
+
+func TestDiffColor(t *testing.T) {
+	for _, tt := range []struct {
+		name      string
+		tty       bool
+		noColor   bool
+		wantColor bool
+	}{
+		{"terminal", true, false, true},
+		{"NO_COLOR", true, true, false},
+		{"pipe", false, false, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			e := envtest.New(t)
+			dir := t.TempDir()
+			if err := os.CopyFS(dir, dotfiles.FS); err != nil {
+				t.Fatal(err)
+			}
+			u := ui.New(e.Env, dir, false)
+			if err := Apply(u, false); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(e.Home, ".zshrc"), []byte("local edit\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			e.StdoutTTY, e.NoColor = tt.tty, tt.noColor
+			e.Out.Reset()
+			if err := Diff(u); err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Contains(e.Out.String(), "\x1b["); got != tt.wantColor {
+				t.Errorf("Diff() wrote ANSI color = %v, want %v:\n%q", got, tt.wantColor, e.Out.String())
+			}
+		})
 	}
 }

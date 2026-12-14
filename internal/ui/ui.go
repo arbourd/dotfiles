@@ -42,7 +42,8 @@ func New(e *env.Env, dir string, verbose bool) *UI {
 	return &UI{Env: e, Dir: dir, Verbose: verbose}
 }
 
-func (u *UI) color() bool { return u.Env.StdoutTTY && !u.Env.NoColor }
+// Color reports whether stdout supports color and color is enabled.
+func (u *UI) Color() bool { return u.Env.StdoutTTY && !u.Env.NoColor }
 
 func (u *UI) errColor() bool { return u.Env.StderrTTY && !u.Env.NoColor }
 
@@ -60,7 +61,7 @@ func (u *UI) Tilde(s string) string {
 
 // Log prints a section header.
 func (u *UI) Log(msg string) {
-	if u.color() {
+	if u.Color() {
 		fmt.Fprintf(u.Env.Stdout, "\n\x1b[1;38;5;67m▍ %s\x1b[0m\n\n", msg)
 		return
 	}
@@ -70,7 +71,7 @@ func (u *UI) Log(msg string) {
 // Status prints a one-line status.
 func (u *UI) Status(kind Kind, detail string) {
 	detail = u.Tilde(detail)
-	if !u.color() {
+	if !u.Color() {
 		fmt.Fprintf(u.Env.Stdout, "%-8s %s\n", kind, detail)
 		return
 	}
@@ -100,7 +101,7 @@ func (u *UI) Err(msg string) {
 
 // Hyperlink returns a clickable link for terminals, or plain text otherwise.
 func (u *UI) Hyperlink(url, text string) string {
-	if url == "" || !u.color() {
+	if url == "" || !u.Color() {
 		return text
 	}
 	return "\x1b]8;;" + url + "\x1b\\" + text + "\x1b]8;;\x1b\\"
@@ -109,7 +110,7 @@ func (u *UI) Hyperlink(url, text string) string {
 // Spin shows fn's output only on failure when styling is enabled and Verbose is false.
 // It reports success in either mode.
 func (u *UI) Spin(title string, fn func(stdout, stderr io.Writer) error) error {
-	if u.color() && !u.Verbose {
+	if u.Color() && !u.Verbose {
 		var out bytes.Buffer
 		w := &syncWriter{w: &out}
 		stop := u.spinner(title)

@@ -3,12 +3,14 @@ package apply
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/arbourd/dotfiles/internal/ui"
-	"znkr.io/diff"
 	"znkr.io/diff/textdiff"
 )
 
@@ -21,6 +23,10 @@ func Diff(u *ui.UI) error {
 	}
 
 	out := bufio.NewWriter(u.Env.Stdout)
+	options := []textdiff.Option{textdiff.IndentHeuristic()}
+	if u.Color() {
+		options = append(options, textdiff.TerminalColors())
+	}
 	var counts [conflict + 1]int
 	for _, c := range planned.changes {
 		counts[c.action]++
@@ -39,11 +45,10 @@ func Diff(u *ui.UI) error {
 		if c.action == conflict {
 			fmt.Fprintf(out, "Conflict: %s\n", c.dst)
 		}
-		fmt.Fprintf(out, "--- %s\n+++ b/%s\n", before, c.dst)
 		if c.action != create && mode.IsRegular() && mode.Perm() != c.mode {
 			fmt.Fprintf(out, "mode %04o -> %04o\n", mode.Perm(), c.mode)
 		}
-		if err := textdiff.WriteUnified(out, old, string(c.data), diff.Minimal()); err != nil {
+		if err := writeUnified(out, before, "b/"+c.dst, old, string(c.data), options); err != nil {
 			return err
 		}
 	}
@@ -52,8 +57,7 @@ func Diff(u *ui.UI) error {
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "--- a/%s\n+++ /dev/null\n", f.rel)
-		if err := textdiff.WriteUnified(out, old, "", diff.Minimal()); err != nil {
+		if err := writeUnified(out, "a/"+f.rel, "/dev/null", old, "", options); err != nil {
 			return err
 		}
 	}
@@ -64,6 +68,18 @@ func Diff(u *ui.UI) error {
 			counts[create], counts[write], len(planned.stale), counts[conflict])
 	}
 	return out.Flush()
+}
+
+// writeUnified writes a unified diff and keeps the header when only the mode differs.
+func writeUnified(w io.Writer, before, after, old, next string, opts []textdiff.Option) error {
+	opts = slices.Concat(opts, []textdiff.Option{textdiff.UnifiedHeader(before, after)})
+	if old == next {
+		// The library omits the header for equal contents, so take it from a placeholder diff.
+		lines := strings.SplitAfterN(textdiff.Unified("", "\n", opts...), "\n", 3)
+		_, err := io.WriteString(w, lines[0]+lines[1])
+		return err
+	}
+	return textdiff.WriteUnified(w, old, next, opts...)
 }
 
 func diffContents(path string) (string, fs.FileMode, error) {
