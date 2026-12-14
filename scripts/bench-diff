@@ -1,0 +1,83 @@
+#!/usr/bin/env nu
+const SCRIPT = path self
+const UPDATED = $SCRIPT | path dirname | path dirname
+
+def run-benchmark [checkout: path, binary: path, results: path] {
+    cd $checkout
+    let run = ^$binary -test.run '^$' -test.bench '^BenchmarkDiff$' | complete
+    if $run.exit_code != 0 {
+        print --stderr ($run.stdout + $run.stderr)
+        error make {msg: $"BenchmarkDiff failed in ($checkout)."}
+    }
+    if ($run.stdout | lines | any {|line| $line starts-with 'BenchmarkDiff/' }) == false {
+        error make {msg: $"No BenchmarkDiff results in ($checkout)."}
+    }
+    $run.stdout | save --append --raw $results
+}
+
+def baseline-path [baseline: string, scratch: path] {
+    if ($baseline | path type) == 'dir' {
+        return ($baseline | path expand --strict)
+    }
+
+    cd $UPDATED
+    let revision = ^git rev-parse --verify --end-of-options $"($baseline)^{commit}" | str trim
+    let archive = $scratch | path join baseline.tar
+    let checkout = $scratch | path join baseline
+    mkdir $checkout
+    ^git archive --output $archive $revision
+    ^tar -xf $archive -C $checkout
+    $checkout
+}
+
+# Let a shell handle signals because Nushell has no exit trap.
+def run-with-cleanup [baseline: string] {
+    exec /bin/sh -c r#'
+        set -eu
+        scratch=$(mktemp -d "${TMPDIR:-/tmp}/bench-diff.XXXXXX")
+        trap 'rm -rf -- "$scratch"' EXIT
+        stop() {
+            if [ -n "${child:-}" ]; then
+                kill -TERM "$child" 2>/dev/null || :
+                wait "$child" || :
+            fi
+            exit "$1"
+        }
+        trap 'stop 129' HUP
+        trap 'stop 130' INT
+        trap 'stop 143' TERM
+        DOT_BENCH_DIFF_SCRATCH="$scratch" nu --no-config-file "$1" -- "$2" &
+        child=$!
+        wait "$child"
+    '# bench-diff $SCRIPT $baseline
+}
+
+# Compare Diff benchmarks with a Git ref or a local checkout.
+def main [baseline: string] {
+    let scratch = $env.DOT_BENCH_DIFF_SCRATCH?
+    if $scratch == null {
+        run-with-cleanup $baseline
+    }
+
+    hide-env DOT_BENCH_DIFF_SCRATCH
+    let checkout = baseline-path $baseline $scratch
+    let old_binary = $scratch | path join old.test
+    let new_binary = $scratch | path join new.test
+    let old_results = $scratch | path join old.txt
+    let new_results = $scratch | path join new.txt
+
+    do {
+        cd $checkout
+        ^go test -c -o $old_binary ./internal/apply
+    }
+    cd $UPDATED
+    ^go test -c -o $new_binary ./internal/apply
+
+    for sample in 1..10 {
+        print --stderr $"Running Diff benchmarks ($sample)/10"
+        run-benchmark $checkout $old_binary $old_results
+        run-benchmark $UPDATED $new_binary $new_results
+    }
+
+    ^go tool benchstat $"baseline=($old_results)" $"updated=($new_results)"
+}

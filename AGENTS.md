@@ -70,11 +70,9 @@ Commit `go generate ./...` output with each embedded file change. `.githooks/pre
 
 After changing code, run `go test ./...` and `tests/run`.
 
-To compare Diff performance, use two checkouts that both contain `BenchmarkDiff`. Set `results` to the same absolute output directory in both shells.
-
-1. In the baseline checkout, run `go test ./internal/apply -run '^$' -bench Diff -count 10 > "$results/old.txt"`.
-2. In the updated checkout, run the same command with `> "$results/new.txt"`.
-3. In a checkout that declares `benchstat` in `go.mod`, run `go tool benchstat "$results/old.txt" "$results/new.txt"`.
+To compare local Diff changes with the latest commit, run `scripts/bench-diff HEAD` from the updated checkout.
+You can pass any Git ref or checkout path. Both versions must contain `BenchmarkDiff`.
+The Nushell script runs each version ten times in alternating order and prints the `benchstat` comparison.
 
 When adding nu tests, use `@test` commands in `tests/*_test.nu`. Limit names to letters, digits, spaces, and `, . : / - _`. The runner calls tests by bare name. Keep each test's files in the scratch `home` passed from `@before-each` as `$in`. Tests run in parallel in separate `nu -n` processes. `@after-each` removes the scratch home even on failure.
 
