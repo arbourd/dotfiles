@@ -16,7 +16,7 @@ Dotfile changes ship in the release binary. GoReleaser builds releases from `v*`
 
 ### Commands and targets
 
-Read the Cobra definitions in `internal/cli` for command behavior. The target table in `targets.go` drives help, completion, validation, and step order. A step is `func(ctx, *ui.UI) error`. Cobra generates completions with `dot completion fish|bash|zsh` from the targets table.
+For command behavior, read the Cobra definitions in `internal/cli`. For target behavior, read [the target table](internal/cli/targets.go).
 
 When testing a Claude or Codex merge, use `dot merge claude --dry-run` or `dot merge codex --dry-run` to preview the result.
 
@@ -68,7 +68,13 @@ Keep private environment variables in `~/.config/fish/private.fish` and private 
 
 Commit `go generate ./...` output with each embedded file change. `.githooks/pre-commit` rejects commits with stale hashes.
 
-After any change, run `go test ./...` and `tests/run`. Go tests cover dot. The nu suites in `tests/` cover repository configuration and Renovate.
+After changing code, run `go test ./...` and `tests/run`.
+
+To compare Diff performance, use two checkouts that both contain `BenchmarkDiff`. Set `results` to the same absolute output directory in both shells.
+
+1. In the baseline checkout, run `go test ./internal/apply -run '^$' -bench Diff -count 10 > "$results/old.txt"`.
+2. In the updated checkout, run the same command with `> "$results/new.txt"`.
+3. In a checkout that declares `benchstat` in `go.mod`, run `go tool benchstat "$results/old.txt" "$results/new.txt"`.
 
 When adding nu tests, use `@test` commands in `tests/*_test.nu`. Limit names to letters, digits, spaces, and `, . : / - _`. The runner calls tests by bare name. Keep each test's files in the scratch `home` passed from `@before-each` as `$in`. Tests run in parallel in separate `nu -n` processes. `@after-each` removes the scratch home even on failure.
 
