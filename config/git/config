@@ -1,3 +1,5 @@
+[branch]
+	autoSetupMerge = simple
 [color]
 	ui = true
 [commit]
@@ -35,6 +37,8 @@
 	diffFilter = riff --color=on --no-pager --unchanged-style red-green
 [merge]
 	autoStash = true
+[push]
+	autoSetupRemote = true
 [rebase]
 	autoStash = true
 [remote]
