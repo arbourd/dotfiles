@@ -67,6 +67,7 @@ var skillFiles = []string{
 	"git-tmp/SKILL.md",
 	"orchestrate/SKILL.md",
 	"tabulate/SKILL.md",
+	"worktree/SKILL.md",
 }
 
 func sourceFiles() []file {

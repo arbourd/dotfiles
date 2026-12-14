@@ -132,6 +132,9 @@
   "config/skills/vendor.json": [
     "02b13ed507f2986e6c6d870c3b7cba539aee7700a7c8b11137c85d1f2c257304"
   ],
+  "config/skills/worktree/SKILL.md": [
+    "f6c9a00f3c83b7d69f576997acdffb942dd527a752ee082f1364de2a40b5d500"
+  ],
   "config/ssh/config": [
     "3cb00340b6b0e30272fe2275a6dbd2a37f755bc78b8ef9c2b10c0cfc2695ca7d"
   ],
