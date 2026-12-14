@@ -1,50 +1,42 @@
 ---
 name: git-sync
-description: Update all local branches from their remotes with `git sync`. Use whenever the user asks to sync, refresh, update, or pull every local branch in a repo (not just the current one), prune merged branches, or bring local branches up to date with upstream in one step, even if they don't say "git sync". Plain `git sync` never deletes branches; `git sync --prune` also deletes merged branches whose remote branch is gone, so confirm before running it.
+description: Use when the user asks to sync, update, refresh, or pull all local branches, or to prune merged local branches.
 ---
 
 # git-sync
 
-`git sync` fetches, then walks every local branch in one command, instead of checking out and pulling each one.
+## Run sync
 
-```sh
-git sync
-```
+1. Use `--prune` only if the user explicitly asks to prune or delete merged branches.
+2. Run `git sync` with the selected flags in the target repository. From another directory, use `git -C <dir> sync`.
+3. Report updated and deleted branches, actionable warnings, and any error that stops sync.
 
-Its only option is `--prune` (below); a bare `--` is accepted and anything else errors with usage. `-h`/`--help` prints usage and `-v`/`--version` prints the version. Use `-h` rather than `git sync --help`, which git intercepts to open the man page.
+Sync writes warnings to stdout and errors to stderr. Exit status 0 can include warnings.
+If sync exits 1, report any changes it already made. The first error stops the run.
 
-## What it does
+## Handle warnings and errors
 
-Fetches and prunes the remote whose `<remote>/HEAD` ref exists (usually `origin`), without fetching or pruning tags; stale remote-tracking refs are removed. Without that ref it fails with `could not find a remote`; fix with `git remote set-head origin -a`. Then, per local branch:
+- If sync reports `could not find a remote with a HEAD ref that matches default branch tracking`, inspect each remote's HEAD ref and its default branch's local tracking configuration. If the intended main remote is `origin` and `origin/HEAD` is missing or points to a deleted branch, suggest `git remote set-head origin -a`.
+- If sync reports `multiple remotes are tracked by their default branches`, report the matching remotes and their local branches.
+- If sync warns `could not fetch <remote>`, report the fetch error and list the local branches that track that remote.
+- If sync skips a branch with unpushed commits or diverged history, report the branch and the reason.
+- If a worktree blocks an update, report the branch, worktree, and reason from the warning.
+- Git can overwrite ignored untracked files during a fast-forward. Git blocks overwrites of other untracked files.
 
-- **Behind its upstream**: fast-forwarded, including the checked-out branch. A branch checked out in another worktree (including one stopped mid-rebase or mid-bisect) is fast-forwarded there, unless that worktree has changes to tracked files (untracked files are ignored), a rebase, bisect, merge, cherry-pick or revert in progress, or the merge fails; then it is left alone, with a warning. A branch checked out in several worktrees is always left alone, with a warning. A branch not tracking that remote is compared with the same-named branch on it, even if it tracks another remote.
-- **Not an ancestor of its upstream** (unpushed commits, or diverged: ahead and behind): left alone, with a warning. Diverged branches stay stale and need a manual rebase or merge.
-- **Upstream deleted on the remote**: kept with a warning unless `--prune` is passed. With `--prune`, force-deleted locally (`git branch -D`, no prompt, recoverable only via reflog) if its tip is an ancestor of `<remote>/<default>`, or its changes are already there (rebase- or squash-merged; needs git 2.40+). Anything unproven is kept, with a warning. If it's the checked-out branch, `git sync` first checks out the default branch. A branch checked out in another worktree is kept, with a warning, and so is the checked-out branch when the default branch is checked out in another worktree.
-- **Identical, or no matching remote branch**: untouched.
+## Autostash
 
-Output is one line per change, with the commit the branch was at before. It always includes ANSI colour codes, and warnings go to stdout, so strip the codes before matching text:
+Use `--autostash` to save and reapply tracked changes in the current worktree.
+Use `--no-autostash` to disable it. Without either flag, sync uses `merge.autoStash`, which defaults to off.
 
-```
-Updated branch main (was 8915328).
-Deleted branch feature-123 (was 7c24329).
-warning: 'feature-123' was deleted on origin
-warning: 'wip' seems to contain unpushed commits
-warning: 'old-idea' was deleted on origin, but appears not merged into 'main'
-warning: 'main' not updated: /path/to/worktree has local changes or an operation in progress
-warning: 'main' is checked out in several worktrees (/path/a, /path/b), not updated
-```
-
-Warnings are not failures, so report them to the user rather than forcing anything.
+If Git reports an autostash conflict, the branch stays updated and Git keeps the stash entry.
+Run `git stash list` in the target repository to identify the entry.
+Report the entry, branch, and worktree.
 
 ## Pruning
 
-There is no dry run. Ask the user before adding `--prune`: deletion is forced, and `git branch <name> <sha>` with the `was <sha>` from the output restores a branch.
+`--prune` force-deletes branches whose upstream is gone from their tracked remote and whose changes are in the main remote's default branch.
+Deletion takes effect immediately. There is no dry run.
+To restore a branch, use `git branch <name> <sha>` with the `was <sha>` from the deletion output.
 
-## Failures
-
-Errors print `error: ...` to stderr and exit 1. The first per-branch error stops the run, and later branches (in ASCII order) are not synced, so tell the user the sync was partial and re-check the rest. Known causes:
-
-- Checking out the default branch (when deleting the checked-out branch) can fail on a dirty working tree.
-- git older than 2.36 fails listing worktrees (`git worktree list` rejects `-z`), before anything is fetched; it needs a newer git.
-
-For one branch, use `git pull`.
+If remote selection fails or you need pruning or recovery details, read `git sync --help`.
+For the supported flags, run `git sync -h`.
