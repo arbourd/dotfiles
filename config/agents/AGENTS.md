@@ -6,7 +6,7 @@ Apply these rules alongside each project's `AGENTS.md`.
 
 - Limit changes to the request and project-required tests and documentation.
 - Ask the user to resolve ambiguity before acting.
-- Before reporting completion, run the project's tests or lint and report any failures.
+- Run relevant tests and lint only for code or executable configuration changes. Report failures.
 
 ## Temporary files and cleanup
 
