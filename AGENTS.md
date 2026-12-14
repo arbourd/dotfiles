@@ -4,6 +4,8 @@ This repository automates a macOS environment. For configuration that an app rew
 
 ## Commits
 
+Before pushing, make sure that `git config --local --get core.hooksPath` returns `.githooks`.
+
 Start each commit subject with `<scope>: `, using the directory, app, or component the change primarily affects. Use `git:` for changes under `config/git/`, `agents:` for shared agent changes, and `claude:` for Claude-specific changes such as merge settings.
 
 ## dot
