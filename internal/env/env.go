@@ -12,10 +12,9 @@ import (
 
 // Env snapshots the process state dot uses.
 type Env struct {
-	Home        string // $HOME
-	DotDir      string // $DOT_DIR, overrides where the dotfiles live
-	XDGDataHome string // $XDG_DATA_HOME
-	NoColor     bool   // $NO_COLOR is set and non-empty
+	Home    string // $HOME
+	DotDir  string // $DOT_DIR, overrides where the dotfiles live
+	NoColor bool   // $NO_COLOR is set and non-empty
 
 	Stdout    io.Writer
 	Stderr    io.Writer
@@ -28,15 +27,14 @@ type Env struct {
 // FromOS builds an Env from the current process.
 func FromOS() *Env {
 	return &Env{
-		Home:        os.Getenv("HOME"),
-		DotDir:      os.Getenv("DOT_DIR"),
-		XDGDataHome: os.Getenv("XDG_DATA_HOME"),
-		NoColor:     os.Getenv("NO_COLOR") != "",
-		Stdout:      os.Stdout,
-		Stderr:      os.Stderr,
-		StdoutTTY:   term.IsTerminal(int(os.Stdout.Fd())),
-		StderrTTY:   term.IsTerminal(int(os.Stderr.Fd())),
-		Runner:      ExecRunner{},
+		Home:      os.Getenv("HOME"),
+		DotDir:    os.Getenv("DOT_DIR"),
+		NoColor:   os.Getenv("NO_COLOR") != "",
+		Stdout:    os.Stdout,
+		Stderr:    os.Stderr,
+		StdoutTTY: term.IsTerminal(int(os.Stdout.Fd())),
+		StderrTTY: term.IsTerminal(int(os.Stderr.Fd())),
+		Runner:    ExecRunner{},
 	}
 }
 

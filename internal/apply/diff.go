@@ -17,16 +17,20 @@ import (
 // Diff shows file changes, conflicts, and removals without writing to disk.
 func Diff(u *ui.UI) error {
 	home := filepath.Clean(u.Env.Home)
-	planned, err := plan(u.Dir, home, oldClonePath(u.Env), false)
+	planned, err := plan(u.Dir, home, false)
 	if err != nil {
 		return err
 	}
 
-	out := bufio.NewWriter(u.Env.Stdout)
 	options := []textdiff.Option{textdiff.IndentHeuristic()}
 	if u.Color() {
 		options = append(options, textdiff.TerminalColors())
 	}
+	return writeDiff(u.Env.Stdout, home, planned, options)
+}
+
+func writeDiff(w io.Writer, home string, planned applyPlan, options []textdiff.Option) error {
+	out := bufio.NewWriter(w)
 	var counts [conflict + 1]int
 	for _, c := range planned.changes {
 		counts[c.action]++
@@ -37,6 +41,7 @@ func Diff(u *ui.UI) error {
 		var mode fs.FileMode
 		if c.action != create {
 			before = "a/" + c.dst
+			var err error
 			old, mode, err = diffContents(filepath.Join(home, c.dst))
 			if err != nil {
 				return err

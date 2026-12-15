@@ -36,11 +36,11 @@ type applyPlan struct {
 	stale   []staleFile
 }
 
-// Apply updates managed dotfiles and removes retired copies and links.
-// It reports conflicts unless force is set.
+// Apply updates managed dotfiles. It removes retired skill files and fish functions
+// whose contents match a shipped version. It reports conflicts unless force is set.
 func Apply(u *ui.UI, force bool) error {
-	home, oldClone := filepath.Clean(u.Env.Home), oldClonePath(u.Env)
-	planned, err := plan(u.Dir, home, oldClone, force)
+	home := filepath.Clean(u.Env.Home)
+	planned, err := plan(u.Dir, home, force)
 	if err != nil {
 		return err
 	}
@@ -54,11 +54,6 @@ func Apply(u *ui.UI, force bool) error {
 			conflicts++
 			u.Status(ui.Conflict, dst)
 		case create, write:
-			if dir := cloneParent(home, dst, oldClone); dir != "" {
-				if err := os.Remove(dir); err != nil {
-					return err
-				}
-			}
 			parentMode := cmp.Or(touches[filepath.Dir(c.dst)+"/"], 0o755)
 			if err := writeFile(dst, c.data, c.mode, parentMode); err != nil {
 				return fmt.Errorf("write %s: %w", dst, err)
@@ -111,7 +106,7 @@ func touch(path string, mode fs.FileMode) error {
 }
 
 // plan requires a home path normalized by filepath.Clean.
-func plan(dir, home, oldClone string, force bool) (applyPlan, error) {
+func plan(dir, home string, force bool) (applyPlan, error) {
 	files := sourceFiles()
 	changes := make([]change, 0, len(files))
 	for _, f := range files {
@@ -119,30 +114,27 @@ func plan(dir, home, oldClone string, force bool) (applyPlan, error) {
 		if err != nil {
 			return applyPlan{}, err
 		}
-		a, err := decide(f, home, data, oldClone, force)
+		a, err := decide(f, home, data, force)
 		if err != nil {
 			return applyPlan{}, fmt.Errorf("plan %s: %w", f.dst, err)
 		}
 		changes = append(changes, change{file: f, data: data, action: a})
 	}
-	stale := append(findStale(home, targets(changes), oldClone), findRetiredSkillLinks(home, oldClone)...)
+	stale := findStale(home, targets(changes))
 	return applyPlan{changes: changes, stale: stale}, nil
 }
 
-func decide(f file, home string, data []byte, oldClone string, force bool) (action, error) {
+func decide(f file, home string, data []byte, force bool) (action, error) {
 	dst := filepath.Join(home, f.dst)
 	info, err := os.Lstat(dst)
 	if errors.Is(err, fs.ErrNotExist) {
 		return create, nil
 	}
-	if cloneParent(home, dst, oldClone) != "" {
-		return write, nil
-	}
 	if err != nil {
 		return keep, err
 	}
 	if !info.Mode().IsRegular() {
-		if force || isCloneLink(dst, oldClone) {
+		if force {
 			return write, nil
 		}
 		return conflict, nil
