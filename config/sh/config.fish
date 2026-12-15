@@ -20,8 +20,8 @@ if test -e /opt/homebrew/bin/brew
     eval (/opt/homebrew/bin/brew shellenv)
 end
 
-if test -e /opt/homebrew/bin/zoxide
-    zoxide init fish | source
+if test -x /opt/homebrew/bin/zoxide
+    /opt/homebrew/bin/zoxide init fish | source
 end
 
 if command -q wt
