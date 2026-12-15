@@ -4,7 +4,9 @@
 
 `embed.go` adds `config/` to the binary at build time. For apply, diff, install, and merge, `internal/source` extracts the files to a temporary directory and cleans up after the command. If you set `DOT_DIR`, these commands read from that directory.
 
-`internal/history/hashes.json` stores SHA-256 content hashes by source path. `go generate ./...` hashes every embedded file and keeps earlier hashes. Releases build from the committed files.
+`internal/history/hashes.json` stores SHA-256 content hashes by source path. `go generate ./...` reads history from the fetched upstream of local `main`, or `origin/main` if no upstream is configured. Generation fails if that ref is missing. The generator adds hashes for the embedded files in the working tree and replaces the output. Earlier local versions drop out unless the upstream history already contains their hashes. Releases build from the committed files.
+
+The pre-commit hook runs the generator on a temporary copy of the staged files. It sets `GIT_DIR` to the original repository's Git directory so the generator can read the baseline history. The hook rejects the commit if the staged `hashes.json` is missing or differs from the generated file.
 
 ## Apply and diff
 

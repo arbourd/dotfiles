@@ -6,7 +6,13 @@ trap 'rm -rf "$tmpdir"' EXIT
 trap 'exit 1' HUP INT TERM
 
 git checkout-index --all --prefix="$tmpdir/" || exit 1
-(cd "$tmpdir" && go generate ./...) || exit 1
+if [ ! -f "$tmpdir/$hashes" ]; then
+    printf '%s\n' "$hashes is missing from the index. Run 'go generate ./...' and stage the file." >&2
+    exit 1
+fi
+gitdir=$(git rev-parse --absolute-git-dir) || exit 1
+# The staged copy has no Git metadata of its own.
+(cd "$tmpdir" && GIT_DIR="$gitdir" go generate ./...) || exit 1
 git --work-tree="$tmpdir" diff --quiet -- "$hashes" && exit 0
 
 printf '%s\n' "$hashes is dirty. Run: 'go generate ./...'" >&2
