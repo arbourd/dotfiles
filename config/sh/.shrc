@@ -17,6 +17,11 @@ if [ -n "${BASH_VERSION:-}" ]; then
 fi
 
 if [ -n "${ZSH_VERSION:-}" ]; then
+    bindkey -e
+    bindkey -M emacs '^[[1;3D' backward-word
+    bindkey -M emacs '^[[1;3C' forward-word
+    bindkey -M emacs '^[[1;5D' backward-word
+    bindkey -M emacs '^[[1;5C' forward-word
     fpath=(~/.zsh/completions $fpath)
     autoload -Uz compinit
     eval 'if [[ -n ~/.zcompdump(#qN.mh+24) ]]; then compinit; else compinit -C; fi'
