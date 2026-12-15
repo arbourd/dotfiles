@@ -16,8 +16,8 @@
     },
     {
       "customType": "regex",
-      "description": "GoReleaser version pinned in CI",
-      "managerFilePatterns": [".github/workflows/ci.yml"],
+      "description": "Tool versions pinned in workflows",
+      "managerFilePatterns": [".github/workflows/ci.yml", ".github/workflows/generate.yml"],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s*version: (?<currentValue>\\S+)"
       ]

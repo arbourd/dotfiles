@@ -40,8 +40,8 @@ def "renovate managers for internal/install/pins.go match every pin, and config/
 }
 
 @test
-def "renovate managers for ci.yml and agent marketplaces match every pin" [] {
-    let files = ['.github/workflows/ci.yml' 'config/agents/claude/settings.jsonc' 'config/agents/codex/config.toml']
+def "renovate managers for workflows and agent marketplaces match every pin" [] {
+    let files = ['.github/workflows/ci.yml' '.github/workflows/generate.yml' 'config/agents/claude/settings.jsonc' 'config/agents/codex/config.toml']
     let r = do {
         cd $DOTFILES
         ^bun -e r#'
@@ -61,11 +61,18 @@ def "renovate managers for ci.yml and agent marketplaces match every pin" [] {
 
     let ci = open --raw $"($DOTFILES)/.github/workflows/ci.yml"
         | parse --regex 'depName=(?<dep>goreleaser/goreleaser)\n\s*version: (?<v>\S+)' | each { $"($in.dep)@($in.v)" }
+    let nushell = ['ci.yml' 'generate.yml'] | each {|workflow|
+        open --raw $"($DOTFILES)/.github/workflows/($workflow)"
+            | parse --regex 'depName=(?<dep>nushell/nushell)\n\s*version: (?<v>\S+)'
+            | each { $"($in.dep)@($in.v)" }
+    }
     let claude = ^sqlite3 ':memory:' $"SELECT json\(CAST\(readfile\('($DOTFILES)/config/agents/claude/settings.jsonc'\) AS TEXT\)\)"
         | from json | get extraKnownMarketplaces | values | each { $"($in.source.repo)@($in.source.ref)" }
     # A source that is not a GitHub .git URL stays unchanged and fails the comparison.
     let codex = open $"($DOTFILES)/config/agents/codex/config.toml" | get marketplaces | values
         | each { $"($in.source | str replace -r '^https://github\.com/(.+)\.git$' '$1')@($in.ref)" }
     assert equal ($ci | length) 2
-    assert equal ($r.stdout | from json) ($ci | append $claude | append $codex | sort)
+    assert equal ($nushell | first | length) 1
+    assert equal ($nushell | first) ($nushell | last)
+    assert equal ($r.stdout | from json) ($ci | append ($nushell | flatten) | append $claude | append $codex | sort)
 }
