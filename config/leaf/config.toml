@@ -1,0 +1,7 @@
+# source: https://github.com/RivoLink/leaf/blob/main/config.toml
+
+# Default: "ocean".
+theme = "ocean"
+
+# Default: false.
+watch = true
