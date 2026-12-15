@@ -38,9 +38,37 @@ jobs:
       - run: test -z "$(gofmt -l cmd internal)"
       - run: go test -race ./...
 
-  integration:
+  integration-changes:
     # Tag commits were tested on main.
     if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      jobs: ${{ steps.paths.outputs.changes || '["brew","config"]' }}
+
+    steps:
+      - if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: paths
+        with:
+          list-files: json
+          filters: |
+            brew:
+              - 'config/homebrew/Brewfile'
+              - '.github/workflows/ci.yml'
+            config:
+              - 'config/**'
+              - 'cmd/**'
+              - 'internal/**'
+              - 'embed.go'
+              - 'go.mod'
+              - 'go.sum'
+              - '.github/workflows/ci.yml'
+
+  integration:
+    needs: integration-changes
+    if: needs.integration-changes.outputs.jobs != '[]'
     runs-on: macos-latest
 
     concurrency:
@@ -49,7 +77,7 @@ jobs:
 
     strategy:
       matrix:
-        job: [brew, config]
+        job: ${{ fromJSON(needs.integration-changes.outputs.jobs) }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,19 +89,10 @@ jobs:
 
       - run: go build -o bin/dot ./cmd/dot
 
-      - if: ${{ matrix.job == 'brew' && github.event_name == 'pull_request' }}
-        id: brew
-        name: Skip brew if its inputs are unchanged
-        run: |
-          git fetch --depth=1 origin ${{ github.event.pull_request.base.sha }}
-          if git diff --quiet ${{ github.event.pull_request.base.sha }} HEAD -- config/homebrew/Brewfile .github/workflows/ci.yml; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - if: ${{ matrix.job == 'brew' && steps.brew.outputs.skip != 'true' }}
+      - if: ${{ matrix.job == 'brew' }}
         run: brew update
 
-      - if: ${{ matrix.job == 'brew' && steps.brew.outputs.skip != 'true' }}
+      - if: ${{ matrix.job == 'brew' }}
         name: Run brew uninstall go
         run: |
           versions=$(brew list | grep -E '^go$|^go@' || true)
@@ -85,7 +104,7 @@ jobs:
             brew uninstall "$v"
           done
 
-      - if: ${{ matrix.job == 'brew' && steps.brew.outputs.skip != 'true' }}
+      - if: ${{ matrix.job == 'brew' }}
         name: Skip installs
         run: |
           # Container formula requires macOS 26.
@@ -96,7 +115,7 @@ jobs:
           echo "$mas_ids"
           echo "HOMEBREW_BUNDLE_MAS_SKIP=$mas_ids" >> "$GITHUB_ENV"
 
-      - if: ${{ matrix.job == 'brew' && steps.brew.outputs.skip != 'true' }}
+      - if: ${{ matrix.job == 'brew' }}
         name: Run Go dot install brew
         run: DOT_DIR=$PWD bin/dot install brew
 
