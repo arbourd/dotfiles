@@ -31,6 +31,25 @@
     },
     {
       "customType": "regex",
+      "description": "Fish plugins pinned to a commit",
+      "managerFilePatterns": ["config/sh/fish_plugins"],
+      "matchStrings": ["(?:^|\\n)(?<depName>[\\w.-]+/[\\w.-]+)@(?<currentDigest>[0-9a-f]{40})\\b"],
+      "datasourceTemplate": "git-refs",
+      "packageNameTemplate": "https://github.com/{{{depName}}}"
+    },
+    {
+      "customType": "regex",
+      "description": "Vim and Neovim plugins pinned to a commit",
+      "managerFilePatterns": ["config/vim/vimrc", "config/nvim/init.lua"],
+      "matchStrings": [
+        "Plug '(?<depName>[\\w.-]+/[\\w.-]+)', \\{(?:'branch': '(?<currentValue>[^']+)', )?'commit': '(?<currentDigest>[0-9a-f]{40})'\\}",
+        "src = \"https://github\\.com/(?<depName>[\\w.-]+/[\\w.-]+)\",\\s*version = \"(?<currentDigest>[0-9a-f]{40})\""
+      ],
+      "datasourceTemplate": "git-refs",
+      "packageNameTemplate": "https://github.com/{{{depName}}}"
+    },
+    {
+      "customType": "regex",
       "managerFilePatterns": ["scripts/vendor-skills.json"],
       "matchStrings": [
         "\"source\": \"github\\.com/(?<depName>[^/\"]+/[^/\"]+)/[^@\"]+@(?<currentDigest>(?:[0-9a-f]{40}|[0-9a-f]{64}))\",\\s*\"version\": \"(?<currentValue>[^\"]+)\""
@@ -121,6 +140,16 @@
       "description": "Fisher is pinned in pins.go and fish_plugins, so one branch updates both",
       "matchPackageNames": ["jorgebucaran/fisher"],
       "commitMessagePrefix": "sh:"
+    },
+    {
+      "matchFileNames": ["config/sh/fish_plugins"],
+      "matchDatasources": ["git-refs"],
+      "commitMessagePrefix": "sh:"
+    },
+    {
+      "matchFileNames": ["config/vim/vimrc", "config/nvim/init.lua"],
+      "matchDatasources": ["git-refs"],
+      "commitMessagePrefix": "vim:"
     },
     {
       "description": "Update skills by version only, not digest",
