@@ -29,4 +29,4 @@ Get an explicit user request or approval before taking an action that is hard to
 
 Also get explicit approval before amending or rebasing pushed commits, running destructive Git operations (`force-push`, `reset --hard`, `clean -f`, branch deletion), or skipping hooks (`--no-verify`) or GPG signing.
 
-The user must name each action they authorize when committing, pushing, or opening a PR. For other actions, "just do it" covers only the action currently awaiting approval.
+Commit, push, or open a PR only with the user's request or approval. A request to open a PR also authorizes pushing its branch. For other actions, "just do it" covers only the action currently awaiting approval.
