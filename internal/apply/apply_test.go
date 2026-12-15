@@ -70,48 +70,26 @@ func TestDecide(t *testing.T) {
 	}
 	edited := []byte("local edit")
 	tests := []struct {
-		name       string
-		home       []byte // contents of the home file, nil for none
-		link       string // target of the home file, relative to the test dir
-		parentLink bool   // the home file's directory links into the old clone
-		missing    bool   // the linked directory does not contain the home file
-		force      bool
-		source     []byte
-		want       action
+		name   string
+		home   []byte // contents of the home file, nil for none
+		link   string // target of the home file, relative to the test dir
+		force  bool
+		source []byte
+		want   action
 	}{
 		{name: "identical", home: shipped, source: shipped, want: keep},
 		{name: "missing", source: shipped, want: create},
 		{name: "shipped version", home: shipped, source: edited, want: write},
 		{name: "local edit", home: edited, source: shipped, want: conflict},
 		{name: "forced local edit", home: edited, source: shipped, force: true, want: write},
-		{name: "link into old clone", link: "clone/init.lua", source: shipped, want: write},
 		{name: "other link", link: "elsewhere/init.lua", source: shipped, want: conflict},
-		{name: "parent links into old clone", parentLink: true, source: shipped, want: write},
-		{name: "missing file under linked parent", parentLink: true, missing: true, source: shipped, want: create},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			root := t.TempDir()
-			home, clone := filepath.Join(root, "home"), filepath.Join(root, "clone")
+			home := filepath.Join(root, "home")
 			f := file{src: "config/nvim/init.lua", dst: ".config/nvim/init.lua", mode: 0o644}
 			parent := filepath.Join(home, filepath.Dir(f.dst))
-			if tt.parentLink {
-				cloneDir := filepath.Join(clone, "nvim")
-				if err := os.MkdirAll(cloneDir, 0o755); err != nil {
-					t.Fatal(err)
-				}
-				if !tt.missing {
-					if err := os.WriteFile(filepath.Join(cloneDir, "init.lua"), edited, 0o644); err != nil {
-						t.Fatal(err)
-					}
-				}
-				if err := os.MkdirAll(filepath.Dir(parent), 0o755); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.Symlink(cloneDir, parent); err != nil {
-					t.Fatal(err)
-				}
-			}
 			if err := os.MkdirAll(parent, 0o755); err != nil {
 				t.Fatal(err)
 			}
@@ -125,7 +103,7 @@ func TestDecide(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			got, err := decide(f, home, tt.source, clone, tt.force)
+			got, err := decide(f, home, tt.source, tt.force)
 			if err != nil || got != tt.want {
 				t.Errorf("decide() = %v, %v, want %v", got, err, tt.want)
 			}
@@ -144,7 +122,6 @@ func TestEmbeddedPaths(t *testing.T) {
 func TestRemoveStale(t *testing.T) {
 	e := envtest.New(t)
 	u := ui.New(e.Env, t.TempDir(), false)
-	clone := oldClonePath(e.Env)
 	shipped, err := fs.ReadFile(dotfiles.FS, "config/skills/git-get/SKILL.md")
 	if err != nil {
 		t.Fatal(err)
@@ -165,31 +142,31 @@ func TestRemoveStale(t *testing.T) {
 		}
 	}
 
-	retired := filepath.Join(e.Home, ".claude/skills/retired")
-	personal := filepath.Join(e.Home, ".claude/skills/custom")
-	retiredTarget := filepath.Join(clone, "retired")
-	if err := os.MkdirAll(retiredTarget, 0o755); err != nil {
+	link := filepath.Join(e.Home, ".agents/skills/git-open/SKILL.md")
+	target := filepath.Join(t.TempDir(), "SKILL.md")
+	data, err := fs.ReadFile(dotfiles.FS, "config/skills/git-open/SKILL.md")
+	if err != nil {
 		t.Fatal(err)
 	}
-	personalTarget := t.TempDir()
-	for link, target := range map[string]string{retired: retiredTarget, personal: personalTarget} {
-		if err := os.Symlink(target, link); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.WriteFile(target, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
 	}
 
 	current := targets([]change{{file: file{dst: ".agents/skills/git-get/SKILL.md"}}})
-	stale := append(findStale(e.Home, current, clone), findRetiredSkillLinks(e.Home, clone)...)
+	stale := findStale(e.Home, current)
 	if err := removeStale(u, e.Home, stale); err != nil {
 		t.Fatal(err)
 	}
+	if got, err := os.Readlink(link); err != nil || got != target {
+		t.Errorf("retired skill link = %q, %v, want %q", got, err, target)
+	}
 
-	if _, err := os.Lstat(retired); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("retired skill link still exists: %v", err)
-	}
-	if target, err := os.Readlink(personal); err != nil || target != personalTarget {
-		t.Errorf("personal skill link = %q, %v, want %q", target, err, personalTarget)
-	}
 	if _, err := os.Lstat(filepath.Join(e.Home, ".claude/skills/git-get")); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("retired skill directory still exists: %v", err)
 	}
@@ -200,6 +177,35 @@ func TestRemoveStale(t *testing.T) {
 		if _, err := os.Lstat(filepath.Join(e.Home, name)); err != nil {
 			t.Error(err)
 		}
+	}
+}
+
+func TestDiffShowsRemoval(t *testing.T) {
+	e := envtest.New(t)
+	const rel = ".agents/skills/vendor.json"
+	path := filepath.Join(e.Home, rel)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("{}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	planned := applyPlan{stale: []staleFile{{rel: rel, root: ".agents/skills"}}}
+	if err := writeDiff(e.Out, e.Home, planned, nil); err != nil {
+		t.Fatal(err)
+	}
+	got := e.Out.String()
+	for _, want := range []string{
+		"--- a/" + rel + "\n+++ /dev/null\n@@ -1 +0,0 @@\n-{}\n",
+		"0 creates, 0 updates, 1 removes, 0 conflicts",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("writeDiff() omitted %q in:\n%s", want, got)
+		}
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Errorf("file after diff: %v", err)
 	}
 }
 
@@ -232,11 +238,6 @@ func TestDiffHunks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	staleLink := filepath.Join(e.Home, ".agents/skills/old-skill")
-	if err := os.Symlink(filepath.Join(oldClonePath(e.Env), "config/skills/old-skill"), staleLink); err != nil {
-		t.Fatal(err)
-	}
-
 	e.Out.Reset()
 	if err := Diff(u); err != nil {
 		t.Fatal(err)
@@ -245,9 +246,8 @@ func TestDiffHunks(t *testing.T) {
 	for _, want := range []string{
 		"--- a/.config/git/config\n+++ b/.config/git/config\n@@ -7,7 +7,7 @@\n",
 		"-local edit\n+" + orig,
-		"--- a/.agents/skills/old-skill\n+++ /dev/null\n@@ -1 +0,0 @@\n-symlink to ",
 		"--- a/" + nuConfig + "\t\n+++ b/" + nuConfig + "\t\n@@ ",
-		"0 creates, 0 updates, 1 removes, 2 conflicts",
+		"0 creates, 0 updates, 0 removes, 2 conflicts",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("Diff() omitted %q in:\n%s", want, out)

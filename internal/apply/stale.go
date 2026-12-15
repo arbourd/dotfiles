@@ -2,7 +2,6 @@ package apply
 
 import (
 	"crypto/sha256"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,7 +16,7 @@ type staleFile struct {
 }
 
 // Only skills and fish functions are eligible for stale-file cleanup.
-func findStale(home string, targets map[string]bool, oldClone string) []staleFile {
+func findStale(home string, targets map[string]bool) []staleFile {
 	var stale []staleFile
 	for _, key := range history.Paths() {
 		rel, ok := strings.CutPrefix(key, skillPrefix)
@@ -33,7 +32,7 @@ func findStale(home string, targets map[string]bool, oldClone string) []staleFil
 			homeRel := filepath.Join(dir, rel)
 			dst := filepath.Join(home, homeRel)
 			if targets[strings.ToLower(homeRel)] ||
-				!localParents(home, filepath.Dir(dst)) || !isStale(dst, key, oldClone) {
+				!localParents(home, filepath.Dir(dst)) || !isStale(dst, key) {
 				continue
 			}
 			stale = append(stale, staleFile{rel: homeRel, root: dir})
@@ -70,15 +69,9 @@ func localParents(home, dir string) bool {
 	return err == nil && info.IsDir()
 }
 
-func isStale(dst, key, oldClone string) bool {
+func isStale(dst, key string) bool {
 	info, err := os.Lstat(dst)
-	if err != nil {
-		return false
-	}
-	if info.Mode()&fs.ModeSymlink != 0 {
-		return isCloneLink(dst, oldClone)
-	}
-	if !info.Mode().IsRegular() {
+	if err != nil || !info.Mode().IsRegular() {
 		return false
 	}
 	data, err := os.ReadFile(dst)

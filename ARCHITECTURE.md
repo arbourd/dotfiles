@@ -14,7 +14,6 @@ The pre-commit hook runs the generator on a temporary copy of the staged files. 
 
 1. Keep a file if its content and permissions match. Repair permissions if only those differ.
 2. Write missing files and replace copies whose hashes match a version in history.
-3. Replace links into the old clone.
-4. Report other differences as conflicts, skip those files, and exit with an error. Use `dot apply --force` to overwrite conflicts.
+3. Report other differences as conflicts, skip those files, and exit with an error. Use `dot apply --force` to overwrite conflicts.
 
-Apply removes retired skill files and fish functions whose hashes match history. It also removes stale links into the old clone, including retired skill folder links. The old clone stays on disk.
+Apply removes retired skill files and fish functions whose hashes match history.
