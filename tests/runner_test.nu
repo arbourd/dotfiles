@@ -18,16 +18,13 @@ def teardown [] {
     rm -rf $in.home
 }
 
-# suite writes a fixture suite whose teardown touches <home>/torn-down/<test>.
+# The failing fixture creates a marker only from its teardown.
 def suite [ctx: record, tests: string] {
     $"use std/assert
 use std/testing *
 
-@before-each
-def setup [] { {marker: '($ctx.home)/torn-down'} }
-
 @after-each
-def teardown [] { mkdir $in.marker }
+def teardown [] { if \($env.TMPDIR | path join failed | path exists) { mkdir '($ctx.home)/torn-down' } }
 
 ($tests)
 " | save $"($ctx.home)/fixture_test.nu"
@@ -42,18 +39,14 @@ def runner [ctx: record, ...args: string]: nothing -> record {
 @test
 def "runner fails and names only the failing test, and still tears it down" [] {
     let c = $in
-    suite $c "@test\ndef \"it fails\" [] { error make {msg: 'fixture failed'} }\n\n@test\ndef \"it passes\" [] { assert equal 1 1 }"
-    let r = runner $c 'fails'
-    assert equal $r.status 1
-    # only the failing test ran, so the marker proves its teardown ran
-    assert ($"($c.home)/torn-down" | path exists)
-
+    suite $c "@test\ndef \"it fails\" [] { mkdir ($env.TMPDIR | path join failed); error make {msg: 'fixture failed'} }\n\n@test\ndef \"it passes\" [] { assert equal 1 1 }"
     let r = runner $c
     assert equal $r.status 1
     assert str contains $r.output "FAIL fixture_test: it fails"
     assert not ($r.output | str contains "FAIL fixture_test: it passes")
     assert str contains $r.output "fixture failed"
     assert str contains $r.output "2 tests, 1 failed"
+    assert ($"($c.home)/torn-down" | path exists)
 }
 
 @test

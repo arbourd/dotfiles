@@ -16,42 +16,31 @@ def teardown [] {
     rm -rf $in.home
 }
 
-# _compare_setup <ctx> <Brewfile-bundle-list-formula> <cask> <leaves> <installed-formula> <installed-cask> lays out a fake repo
-# and a fake brew answering from the given newline-separated lists. Its `info --installed` makes kubectl an alias of kubernetes-cli,
-# exa an old name of eza, and iterm an old token of iterm2.
-def _compare_setup [ctx: record, formula: string, cask: string, leaves: string, list_formula: string, list_cask: string] {
-    let h = $ctx.home
-    let skill = $"($h)/repo/.agents/skills/homebrew-drift/scripts"
-    mkdir $skill $"($h)/bin"
+def brew-fixture [home: string]: nothing -> string {
+    let skill = $"($home)/repo/.agents/skills/homebrew-drift/scripts"
+    mkdir $skill $"($home)/bin"
     cp $"($DOTFILES)/.agents/skills/homebrew-drift/scripts/compare.nu" $skill
+    $"($home)/bin/brew"
+}
+
+def _compare_setup [h: string, formula: string, cask: string, leaves: string, info: record] {
+    let brew = brew-fixture $h
     $"($formula)\n" | save $"($h)/formula"
     $"($cask)\n" | save $"($h)/cask"
     $"($leaves)\n" | save $"($h)/leaves"
-    $"($list_formula)\n" | save $"($h)/list-formula"
-    $"($list_cask)\n" | save $"($h)/list-cask"
+    $info | to json | save $"($h)/info.json"
+    $info.casks | get full_token | str join "\n" | save $"($h)/list-cask"
     r##'#!/bin/sh
 d="$FAKE_HOME"
 case "$1 $2" in
     "bundle list") case "$3" in --formula) cat "$d/formula" ;; --cask) cat "$d/cask" ;; esac ;;
     "leaves --installed-on-request") cat "$d/leaves" ;;
     "list --cask") cat "$d/list-cask" ;;
-    "info --json=v2")
-        printf '{"formulae":['; sep=; while read -r n; do
-            [ -n "$n" ] || continue
-            case "$n" in kubernetes-cli) al='"kubectl"' ;; *) al= ;; esac
-            case "$n" in eza) on='"exa"' ;; *) on= ;; esac
-            printf '%s{"name":"%s","full_name":"%s","aliases":[%s],"oldnames":[%s]}' "$sep" "${n##*/}" "$n" "$al" "$on"; sep=,
-        done < "$d/list-formula"
-        printf '],"casks":['; sep=; while read -r n; do
-            [ -n "$n" ] || continue
-            case "$n" in iterm2) ot='"iterm"' ;; *) ot= ;; esac
-            printf '%s{"token":"%s","full_token":"%s","old_tokens":[%s]}' "$sep" "${n##*/}" "$n" "$ot"; sep=,
-        done < "$d/list-cask"
-        printf ']}' ;;
+    "info --json=v2") cat "$d/info.json" ;;
     *) echo "unexpected: $*" >&2; exit 1 ;;
 esac
-'## | save -f $"($h)/bin/brew"
-    ^chmod +x $"($h)/bin/brew"
+'## | save $brew
+    ^chmod +x $brew
 }
 
 def _compare [ctx: record]: nothing -> record {
@@ -68,7 +57,20 @@ def _report [output: string]: nothing -> list<string> {
 @test
 def "homebrew-drift compare.nu reports installed-but-unlisted and listed-but-missing, formulae and casks" [] {
     let c = $in
-    _compare_setup $c "git\nwget" "slack\nfirefox" "git\njq\narbourd/tap/awman" "git\njq\nawman\nlibfoo" "slack\nvlc"
+    _compare_setup $c.home "git\nwget" "slack\nfirefox" "git\njq\narbourd/tap/awman" {
+        formulae: [
+            [name full_name aliases oldnames];
+            [git git [] []]
+            [jq jq [] []]
+            [awman arbourd/tap/awman [] []]
+            [libfoo libfoo [] []]
+        ]
+        casks: [
+            [token full_token old_tokens];
+            [slack slack []]
+            [vlc vlc []]
+        ]
+    }
 
     let r = _compare $c
     assert equal $r.status 0
@@ -81,7 +83,15 @@ def "homebrew-drift compare.nu reports installed-but-unlisted and listed-but-mis
 @test
 def "homebrew-drift compare.nu matches tap-qualified names, aliases, and old names" [] {
     let c = $in
-    _compare_setup $c "arbourd/tap/go\nkubectl\nexa" 'iterm' "go\nkubernetes-cli\neza" "go\nkubernetes-cli\neza" 'iterm2'
+    _compare_setup $c.home "arbourd/tap/go\nkubectl\nexa" iterm "go\nkubernetes-cli\neza" {
+        formulae: [
+            [name full_name aliases oldnames];
+            [go go [] []]
+            [kubernetes-cli kubernetes-cli [kubectl] []]
+            [eza eza [] [exa]]
+        ]
+        casks: [{token: iterm2, full_token: iterm2, old_tokens: [iterm]}]
+    }
 
     let r = _compare $c
     assert equal $r.status 0
@@ -91,15 +101,16 @@ def "homebrew-drift compare.nu matches tap-qualified names, aliases, and old nam
 @test
 def "homebrew-drift compare.nu errors when brew fails or cannot start" [] {
     let c = $in
-    _compare_setup $c 'git' 'slack' 'git' 'git' 'slack'
-    "#!/bin/sh\necho boom >&2\nexit 1\n" | save -f $"($c.home)/bin/brew"
+    let brew = brew-fixture $c.home
+    "#!/bin/sh\necho boom >&2\nexit 1\n" | save $brew
+    ^chmod +x $brew
 
     let r = _compare $c
     assert equal $r.status 1
     assert str contains $r.output boom
     assert not ($r.output | str contains '## Not in Brewfile')
 
-    rm $"($c.home)/bin/brew"
+    rm $brew
 
     let r = _compare $c
     assert equal $r.status 1

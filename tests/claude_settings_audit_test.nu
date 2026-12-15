@@ -57,19 +57,17 @@ def "claude-settings-audit compare.nu predicts the real merge and flags only mer
     let r = _compare $c
     assert equal $r.status 0
     assert ($r.output | str starts-with '# settings.jsonc → ~/.claude/settings.json')
-    let changes = _section $r.output 'Unapplied' | lines | parse '{key} live={before} merged={after}'
-
-    let before = open $"($fixture)/live.json"
-    let after = open $"($fixture)/merged.json"
-    let changed = $before | columns | append ($after | columns) | uniq
-        | where {|key| ($before | get -o $key) != ($after | get -o $key) }
-    assert equal ($changes.key | sort) ($changed | sort)
-    for change in $changes {
-        let expected = if $change.key in $after {
-            $after | get $change.key | to json -r
-        } else { 'undefined' }
-        assert equal $change.after $expected
-    }
+    assert equal ((_section $r.output 'Unapplied') | lines | sort) [
+        'added live=undefined merged={"y":[1,2]}'
+        'allow live=["a","b"] merged=["a"]'
+        'empty live={} merged="x"'
+        'gone live=1 merged=undefined'
+        'keep live=["a","b"] merged=["a","b","c"]'
+        'nul live=null merged={"x":1}'
+        'num live=1 merged=2'
+        'obj live=[1] merged={"x":1}'
+        'theme live="light" merged="dark"'
+    ]
     # a scalar overwrite, an emptied value, a live null and an array that only adds entries lose nothing
     assert equal (_section $r.output 'Merge risks') "allow live=[\"a\",\"b\"] merged=[\"a\"]\ngone live=1 merged=undefined\nobj live=[1] merged={\"x\":1}"
 }

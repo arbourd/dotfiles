@@ -3,76 +3,74 @@ use std/testing *
 
 const DOTFILES = (path self | path dirname | path dirname)
 
-@test
-def "renovate managers for internal/install/pins.go match every pin, and config/sh/fish_plugins pins the same Fisher" [] {
-    # Nushell regexes lack named groups, so use JavaScript as Renovate does.
-    let r = ^bun -e r#'
-        const fs = require("fs");
-        const [renovate, file] = process.argv.slice(1);
-        const text = fs.readFileSync(file, "utf8");
-        const managers = JSON.parse(fs.readFileSync(renovate, "utf8")).customManagers
-            .filter((m) => m.managerFilePatterns.includes("internal/install/pins.go"));
-        const found = managers.flatMap((m) => m.matchStrings)
-            .flatMap((s) => [...text.matchAll(new RegExp(s, "g"))].map((x) => x.groups));
-        console.log(JSON.stringify(found));
-    '# $"($DOTFILES)/.github/renovate.json" $"($DOTFILES)/internal/install/pins.go" o+e>| complete
-    assert equal $r.exit_code 0
-    let found = $r.stdout | from json
-    let pins = open --raw $"($DOTFILES)/internal/install/pins.go"
-    let pinned = $pins | parse --regex 'const VimPlugVersion = "(?<v>[^"]+)"' | get v
-    assert equal ($pinned | length) 1
-
-    let vim = $found | where depName? == "junegunn/vim-plug"
-    assert equal ($vim | length) 1
-    assert equal ($vim | first | get currentValue) ($pinned | first)
-    assert equal ($vim | first | get datasource) "github-tags"
-    let vim_commit = $pins | parse --regex 'const VimPlugCommit = "(?<c>[0-9a-f]{40})"' | get c
-    assert equal ($vim | first | get currentDigest) ($vim_commit | first)
-
-    let fisher = $found | where depName? == "jorgebucaran/fisher"
-    assert equal ($fisher | length) 1
-    let fv = $pins | parse --regex 'const FisherVersion = "(?<v>[^"]+)"' | get v | first
-    let fc = $pins | parse --regex 'const FisherCommit = "(?<c>[0-9a-f]{40})"' | get c | first
-    assert equal ($fisher | first | get currentValue) $fv
-    assert equal ($fisher | first | get currentDigest) $fc
-    assert equal ($fisher | first | get datasource) "github-tags"
-    assert str contains (open --raw $"($DOTFILES)/config/sh/fish_plugins") $"jorgebucaran/fisher@($fv)\n"
-}
-
-@test
-def "renovate managers for workflows and agent marketplaces match every pin" [] {
-    let files = ['.github/workflows/ci.yml' '.github/workflows/generate.yml' 'config/agents/claude/settings.jsonc' 'config/agents/codex/config.toml']
+def renovate-matches [file: string]: nothing -> list<record> {
     let r = do {
         cd $DOTFILES
         ^bun -e r#'
             const fs = require("fs");
+            const file = process.argv[1];
+            const text = fs.readFileSync(file, "utf8");
             const managers = JSON.parse(fs.readFileSync(".github/renovate.json", "utf8")).customManagers;
-            const found = process.argv.slice(1).flatMap((file) => {
-                const text = fs.readFileSync(file, "utf8");
-                return managers.filter((m) => m.managerFilePatterns.includes(file))
-                    .flatMap((m) => m.matchStrings)
-                    .flatMap((s) => [...text.matchAll(new RegExp(s, "g"))])
-                    .map(({groups: g}) => `${g.depName}@${g.currentDigest ?? g.currentValue}`);
-            });
-            console.log(JSON.stringify(found.sort()));
-        '# ...$files o+e>| complete
+            const found = managers.filter((m) => m.managerFilePatterns.includes(file))
+                .flatMap((m) => m.matchStrings)
+                .flatMap((s) => [...text.matchAll(new RegExp(s, "g"))].map((x) => x.groups));
+            console.log(JSON.stringify(found));
+        '# $file o+e>| complete
     }
     assert equal $r.exit_code 0 $r.stdout
+    $r.stdout | from json
+}
 
-    let ci = open --raw $"($DOTFILES)/.github/workflows/ci.yml"
-        | parse --regex 'depName=(?<dep>goreleaser/goreleaser)\n\s*version: (?<v>\S+)' | each { $"($in.dep)@($in.v)" }
-    let nushell = ['ci.yml' 'generate.yml'] | each {|workflow|
-        open --raw $"($DOTFILES)/.github/workflows/($workflow)"
-            | parse --regex 'depName=(?<dep>nushell/nushell)\n\s*version: (?<v>\S+)'
-            | each { $"($in.dep)@($in.v)" }
+@test
+def "renovate managers for internal/install/pins.go match every pin, and config/sh/fish_plugins pins the same Fisher" [] {
+    let file = 'internal/install/pins.go'
+    let pins = open --raw ($DOTFILES | path join $file)
+    let expected = [
+        [prefix depName];
+        [VimPlug junegunn/vim-plug]
+        [Fisher jorgebucaran/fisher]
+    ] | each {|pin|
+        let version = $pins | parse --regex ($"const ($pin.prefix)" + 'Version = "(?<value>[^"]+)"') | get 0.value
+        let commit = $pins | parse --regex ($"const ($pin.prefix)" + 'Commit = "(?<value>[0-9a-f]{40})"') | get 0.value
+        {depName: $pin.depName, datasource: github-tags, currentValue: $version, currentDigest: $commit}
     }
-    let claude = ^sqlite3 ':memory:' $"SELECT json\(CAST\(readfile\('($DOTFILES)/config/agents/claude/settings.jsonc'\) AS TEXT\)\)"
-        | from json | get extraKnownMarketplaces | values | each { $"($in.source.repo)@($in.source.ref)" }
-    # A source that is not a GitHub .git URL stays unchanged and fails the comparison.
-    let codex = open $"($DOTFILES)/config/agents/codex/config.toml" | get marketplaces | values
-        | each { $"($in.source | str replace -r '^https://github\.com/(.+)\.git$' '$1')@($in.ref)" }
+    let actual = renovate-matches $file | select depName datasource currentValue currentDigest
+    assert equal ($actual | sort) ($expected | sort)
+    let fisher = $expected | where depName == 'jorgebucaran/fisher' | get 0.currentValue
+    assert str contains (open --raw $"($DOTFILES)/config/sh/fish_plugins") $"jorgebucaran/fisher@($fisher)\n"
+}
+
+@test
+def "renovate managers for workflows and agent marketplaces match every pin" [] {
+    let ci_file = '.github/workflows/ci.yml'
+    let generate_file = '.github/workflows/generate.yml'
+    let claude_file = 'config/agents/claude/settings.jsonc'
+    let codex_file = 'config/agents/codex/config.toml'
+    let ci = open --raw ($DOTFILES | path join $ci_file)
+        | parse --regex 'depName=(?<depName>goreleaser/goreleaser)\n\s*version: (?<currentValue>\S+)'
+    let nushell = [$ci_file $generate_file] | each {|file|
+        open --raw ($DOTFILES | path join $file)
+            | parse --regex 'depName=(?<depName>nushell/nushell)\n\s*version: (?<currentValue>\S+)'
+    }
+    let claude = ^sqlite3 ':memory:' $"SELECT json\(CAST\(readfile\('($DOTFILES)/($claude_file)'\) AS TEXT\)\)"
+        | from json | get extraKnownMarketplaces | values
+        | each {|m| let field = if $m.source.ref =~ '^(?:[0-9a-f]{40}|[0-9a-f]{64})$' { 'currentDigest' } else { 'currentValue' }
+            {depName: $m.source.repo} | insert $field $m.source.ref }
+    let codex = open ($DOTFILES | path join $codex_file) | get marketplaces | values
+        | each {|m| {depName: ($m.source | str replace -r '^https://github\.com/(.+)\.git$' '$1'), currentValue: $m.ref} }
+
     assert equal ($ci | length) 2
-    assert equal ($nushell | first | length) 1
-    assert equal ($nushell | first) ($nushell | last)
-    assert equal ($r.stdout | from json) ($ci | append ($nushell | flatten) | append $claude | append $codex | sort)
+    assert equal ($nushell.0 | length) 1
+    assert equal $nushell.0 $nushell.1
+    for case in [
+        {file: $ci_file, expected: ($ci | append $nushell.0)}
+        {file: $generate_file, expected: $nushell.1}
+        {file: $claude_file, expected: $claude}
+        {file: $codex_file, expected: $codex}
+    ] {
+        let fields = [depName currentValue currentDigest]
+        let actual = renovate-matches $case.file | select --optional ...$fields | sort
+        let expected = $case.expected | select --optional ...$fields | sort
+        assert equal $actual $expected $case.file
+    }
 }

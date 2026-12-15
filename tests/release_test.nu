@@ -131,6 +131,21 @@ def "release create requires the planned commit on clean main in sync with origi
 }
 
 @test
+def "release create refuses when origin advances after planning" [] {
+    let fixture = release-fixture $in.home
+    let result = release $fixture plan minor
+    assert equal $result.exit_code 0 $result.stderr
+    let plan = $result.stdout | from json
+
+    let other = $fixture.home | path join other
+    ^git clone -q $fixture.origin $other --branch main
+    ^git -C $other -c user.name=Human -c user.email=h@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null commit --allow-empty -qm "Advance origin"
+    ^git -C $other push -q origin main
+
+    assert-create-refused $fixture $plan.next $plan.sha "not in sync"
+}
+
+@test
 def "release create refuses an existing draft or tag" [] {
     let fixture = release-fixture $in.home
     "v0.2.0\n" | save -f ($fixture.home | path join drafts)
