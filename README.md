@@ -20,12 +20,6 @@ dot install
 dot merge
 ```
 
-## Updates
-
-Run `brew upgrade dot` to get the latest release. Run `dot diff` to preview changes to copied files, then run `dot apply`.
-
-If you used a previous release, apply replaces links to the old dotfiles clone and removes retired skill links. You can remove the old clone by hand after the migration.
-
 ## Local development
 
 Set `DOT_DIR` to your checkout when you preview or apply local edits.

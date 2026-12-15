@@ -1,8 +1,17 @@
 -- Plugins (vim.pack clones missing ones on startup; `dot install vim` updates them)
 vim.pack.add({
-  "https://github.com/navarasu/onedark.nvim",
-  "https://github.com/mg979/vim-visual-multi",
-  "https://github.com/nvim-lualine/lualine.nvim",
+  {
+    src = "https://github.com/navarasu/onedark.nvim",
+    version = "d2f3498662c69e5853a0a628160a979eba0b3d56",
+  },
+  {
+    src = "https://github.com/mg979/vim-visual-multi",
+    version = "a6975e7c1ee157615bbc80fc25e4392f71c344d4",
+  },
+  {
+    src = "https://github.com/nvim-lualine/lualine.nvim",
+    version = "221ce6b2d999187044529f49da6554a92f740a96",
+  },
 }, { confirm = false })
 
 local o = vim.opt

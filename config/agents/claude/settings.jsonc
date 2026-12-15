@@ -27,7 +27,7 @@
         "repo": "addyosmani/agent-skills",
         "ref": "0.6.19"
       },
-      "autoUpdate": true
+      "autoUpdate": false
     },
     "go-skills": {
       "source": {
@@ -35,7 +35,7 @@
         "repo": "spf13/go-skills",
         "ref": "383c2f8916313b7f1260a6d15d92a468e4ecc89e"
       },
-      "autoUpdate": true
+      "autoUpdate": false
     },
     "i-have-adhd": {
       "source": {
@@ -43,7 +43,7 @@
         "repo": "ayghri/i-have-adhd",
         "ref": "v0.5.0"
       },
-      "autoUpdate": true
+      "autoUpdate": false
     },
     "mattpocock": {
       "source": {
@@ -51,7 +51,7 @@
         "repo": "mattpocock/skills",
         "ref": "v1.3.2"
       },
-      "autoUpdate": true
+      "autoUpdate": false
     },
     "simple-english": {
       "source": {
@@ -59,7 +59,7 @@
         "repo": "AminBlg/SimpleEnglish",
         "ref": "v2.1.2"
       },
-      "autoUpdate": true
+      "autoUpdate": false
     }
   },
   // Default: "notify".
