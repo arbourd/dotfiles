@@ -37,4 +37,6 @@ Match the live type with `-string`, `-bool`, `-int`, or `-float`.
 3. If the user approved live key removals, ask them to quit Rex before deleting keys.
    Give them `defaults delete com.superlogical.rex <key>` for each approved removal.
    Removing a repo line leaves the live key in place.
-4. If Unapplied contains entries and the user approved them all, tell the user to run `dot merge rex`.
+4. If Unapplied contains entries and the user approved them all, tell the user to run `dot install rex`.
+   If the command reports that Rex has no preferences yet, tell the user to launch Rex once.
+   Then ask them to run `dot install rex` again.

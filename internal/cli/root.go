@@ -124,7 +124,7 @@ func (a *app) root() *cobra.Command {
 		a.applyCommand(),
 		a.diffCommand(),
 		a.targetCommand("install", "installs all packages, or just the targets given", a.targets.Install),
-		a.targetCommand("merge", "merges settings into claude, codex and rex, or just the targets given", a.targets.Merge),
+		a.targetCommand("merge", "merges settings into claude and codex, or just the targets given", a.targets.Merge),
 		&cobra.Command{
 			Use:   "update",
 			Short: "shows how to upgrade dot",

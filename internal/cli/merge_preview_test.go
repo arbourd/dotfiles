@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/arbourd/dotfiles/internal/env/envtest"
+	"github.com/arbourd/dotfiles/internal/merge"
+	"github.com/arbourd/dotfiles/internal/ui"
 )
 
 func TestMergePreview(t *testing.T) {
@@ -71,7 +73,6 @@ func TestMergePreviewRequiresSafeArguments(t *testing.T) {
 		want string
 	}{
 		{[]string{"--dry-run"}, "merge --dry-run requires a target"},
-		{[]string{"claude", "rex", "--dry-run"}, `merge target "rex" does not support --dry-run`},
 	} {
 		e := envtest.New(t)
 		args := append([]string{"merge"}, tt.args...)
@@ -79,5 +80,16 @@ func TestMergePreviewRequiresSafeArguments(t *testing.T) {
 		if code != 1 || !strings.Contains(e.ErrOut.String(), tt.want) || e.Out.Len() != 0 || len(e.Fake.Calls()) != 0 {
 			t.Errorf("%v: exit %d, stdout=%q stderr=%q calls=%v", args, code, e.Out, e.ErrOut, e.Fake.Lines())
 		}
+	}
+}
+
+func TestDryRunRejectsTargetWithoutPreview(t *testing.T) {
+	e := envtest.New(t)
+	r := &recorder{}
+	preview := Target{Name: "preview", Preview: func(*ui.UI) ([]merge.FilePreview, error) { return nil, nil }}
+	ts := Targets{Merge: append([]Target{preview}, r.targets("merge", "plain")...)}
+	code := run(context.Background(), e.Env, "1.2.3", "abc123", ts, []string{"merge", "preview", "plain", "--dry-run"})
+	if want := `merge target "plain" does not support --dry-run`; code != 1 || !strings.Contains(e.ErrOut.String(), want) || e.Out.Len() != 0 || len(r.ran) != 0 {
+		t.Errorf("exit %d, stdout=%q stderr=%q ran=%v", code, e.Out, e.ErrOut, r.ran)
 	}
 }

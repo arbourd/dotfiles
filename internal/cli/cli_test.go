@@ -43,8 +43,8 @@ func runDot(t *testing.T, r *recorder, args ...string) (int, *envtest.Env) {
 	e := envtest.New(t)
 	e.DotDir = t.TempDir()
 	ts := Targets{
-		Install: r.targets("install", "brew", "defaults", "fisher", "vim"),
-		Merge:   r.targets("merge", "claude", "codex", "rex"),
+		Install: r.targets("install", "brew", "defaults", "rex", "fisher", "vim"),
+		Merge:   r.targets("merge", "claude", "codex"),
 	}
 	return run(context.Background(), e.Env, "1.2.3", "abc123", ts, args), e
 }
@@ -55,7 +55,7 @@ func TestStepOrder(t *testing.T) {
 		args []string
 		want []string
 	}{
-		{[]string{"install"}, []string{"install brew", "install defaults", "install fisher", "install vim"}},
+		{[]string{"install"}, []string{"install brew", "install defaults", "install rex", "install fisher", "install vim"}},
 		{[]string{"install", "vim", "brew"}, []string{"install vim", "install brew"}},
 	}
 	for _, tt := range tests {
@@ -136,19 +136,19 @@ func TestUsageErrors(t *testing.T) {
 
 func TestVerboseFlag(t *testing.T) {
 	t.Parallel()
-	args := []string{"-v", "merge", "rex"}
+	args := []string{"-v", "install", "rex"}
 	r := &recorder{}
 	if code, e := runDot(t, r, args...); code != 0 {
 		t.Errorf("%q: exit %d: %s", args, code, e.ErrOut)
 	}
-	if !slices.Equal(r.ran, []string{"merge rex"}) {
+	if !slices.Equal(r.ran, []string{"install rex"}) {
 		t.Errorf("%q: ran %v", args, r.ran)
 	}
 	if !slices.Equal(r.verbose, []bool{true}) {
 		t.Errorf("%q: step saw verbose %v, want true", args, r.verbose)
 	}
 	r = &recorder{}
-	runDot(t, r, "merge", "rex")
+	runDot(t, r, "install", "rex")
 	if !slices.Equal(r.verbose, []bool{false}) {
 		t.Errorf("without -v: step saw verbose %v, want false", r.verbose)
 	}
@@ -160,7 +160,7 @@ func TestSourceCommandsReportMissingDotDir(t *testing.T) {
 		r := &recorder{}
 		e := envtest.New(t)
 		e.DotDir = e.Home + "/missing"
-		code := run(context.Background(), e.Env, "1.2.3", "abc123", Targets{Install: r.targets("install", "brew"), Merge: r.targets("merge", "rex")}, []string{cmd})
+		code := run(context.Background(), e.Env, "1.2.3", "abc123", Targets{Install: r.targets("install", "brew"), Merge: r.targets("merge", "codex")}, []string{cmd})
 		if code != 1 || !strings.Contains(e.ErrOut.String(), "DOT_DIR "+e.DotDir+" not found") {
 			t.Errorf("%s: exit %d, stderr %q", cmd, code, e.ErrOut)
 		}
@@ -176,7 +176,7 @@ func TestHelpListsTargets(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d", code)
 	}
-	want := "Targets:\n  brew      brew things\n  defaults  defaults things\n  fisher    fisher things\n  vim       vim things\n"
+	want := "Targets:\n  brew      brew things\n  defaults  defaults things\n  rex       rex things\n  fisher    fisher things\n  vim       vim things\n"
 	if !strings.Contains(e.Out.String(), want) {
 		t.Errorf("help = %q", e.Out)
 	}
@@ -189,10 +189,8 @@ func TestCompletionOffersUntypedTargets(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, e.ErrOut)
 	}
 	got := e.Out.String()
-	for _, want := range []string{"claude\tclaude things", "rex\trex things"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("completion missing %q: %q", want, got)
-		}
+	if want := "claude\tclaude things"; !strings.Contains(got, want) {
+		t.Errorf("completion missing %q: %q", want, got)
 	}
 	if strings.Contains(got, "codex\t") {
 		t.Errorf("completion offers a typed target: %q", got)
@@ -210,10 +208,10 @@ func TestDefaultTargetsOrder(t *testing.T) {
 		return out
 	}
 	d := DefaultTargets()
-	if got, want := names(d.Install), []string{"brew", "defaults", "fisher", "vim"}; !slices.Equal(got, want) {
+	if got, want := names(d.Install), []string{"brew", "defaults", "rex", "fisher", "vim"}; !slices.Equal(got, want) {
 		t.Errorf("install targets = %v, want %v", got, want)
 	}
-	if got, want := names(d.Merge), []string{"claude", "codex", "rex"}; !slices.Equal(got, want) {
+	if got, want := names(d.Merge), []string{"claude", "codex"}; !slices.Equal(got, want) {
 		t.Errorf("merge targets = %v, want %v", got, want)
 	}
 }

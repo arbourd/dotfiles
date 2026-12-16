@@ -1,4 +1,4 @@
-// Package install manages Homebrew, Fisher, vim-plug, and macOS defaults.
+// Package install manages Homebrew, Fisher, vim-plug, macOS defaults, and Rex preferences.
 package install
 
 import (
