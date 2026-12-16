@@ -15,7 +15,7 @@ import (
 )
 
 func TestMerge(t *testing.T) {
-	const path = "config/sh/.shrc"
+	const path = "config/sh/.bashrc"
 	b, err := dotfiles.FS.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
