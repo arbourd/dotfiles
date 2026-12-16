@@ -2,7 +2,7 @@
 vim.pack.add({
   {
     src = "https://github.com/navarasu/onedark.nvim",
-    version = "d2f3498662c69e5853a0a628160a979eba0b3d56",
+    version = "40fd027309e9dfaf39985bb60f620b261bd5949a",
   },
   {
     src = "https://github.com/mg979/vim-visual-multi",
