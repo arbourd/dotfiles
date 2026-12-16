@@ -29,6 +29,8 @@ DOT_DIR="$PWD" go run ./cmd/dot diff
 DOT_DIR="$PWD" go run ./cmd/dot apply
 ```
 
+Run `dot diff --json` for [JSON output](ARCHITECTURE.md#diff-output).
+
 Changes to `config/` require updated file hashes. Run `go generate ./...` and stage `internal/history/hashes.json`.
 
 ## Merge previews

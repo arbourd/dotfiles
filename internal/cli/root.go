@@ -122,19 +122,7 @@ func (a *app) root() *cobra.Command {
 
 	root.AddCommand(
 		a.applyCommand(),
-		&cobra.Command{
-			Use:   "diff",
-			Short: "previews changes to copied dotfiles",
-			Args:  noArgs,
-			RunE: func(_ *cobra.Command, _ []string) error {
-				u, cleanup, err := a.ui()
-				if err != nil {
-					return err
-				}
-				defer cleanup()
-				return apply.Diff(u)
-			},
-		},
+		a.diffCommand(),
 		a.targetCommand("install", "installs all packages, or just the targets given", a.targets.Install),
 		a.targetCommand("merge", "merges settings into claude, codex and rex, or just the targets given", a.targets.Merge),
 		&cobra.Command{
@@ -177,6 +165,28 @@ func (a *app) applyCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&force, "force", false, "overwrites conflicting files")
+	return cmd
+}
+
+func (a *app) diffCommand() *cobra.Command {
+	var asJSON bool
+	cmd := &cobra.Command{
+		Use:   "diff",
+		Short: "previews changes to copied dotfiles",
+		Args:  noArgs,
+		RunE: func(_ *cobra.Command, _ []string) error {
+			u, cleanup, err := a.ui()
+			if err != nil {
+				return err
+			}
+			defer cleanup()
+			if asJSON {
+				return apply.DiffJSON(u)
+			}
+			return apply.Diff(u)
+		},
+	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "prints the plan for copied files and removals as one JSON array")
 	return cmd
 }
 

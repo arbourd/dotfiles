@@ -1,6 +1,7 @@
 package apply
 
 import (
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
@@ -8,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/arbourd/dotfiles"
 	"github.com/arbourd/dotfiles/internal/env/envtest"
@@ -210,15 +212,7 @@ func TestDiffShowsRemoval(t *testing.T) {
 }
 
 func TestDiffHunks(t *testing.T) {
-	e := envtest.New(t)
-	dir := t.TempDir()
-	if err := os.CopyFS(dir, dotfiles.FS); err != nil {
-		t.Fatal(err)
-	}
-	u := ui.New(e.Env, dir, false)
-	if err := Apply(u, false); err != nil {
-		t.Fatal(err)
-	}
+	e, u := appliedHome(t)
 
 	gitConfig := filepath.Join(e.Home, ".config/git/config")
 	data, err := os.ReadFile(gitConfig)
@@ -256,15 +250,7 @@ func TestDiffHunks(t *testing.T) {
 }
 
 func TestDiffAgreesWithPlan(t *testing.T) {
-	e := envtest.New(t)
-	dir := t.TempDir()
-	if err := os.CopyFS(dir, dotfiles.FS); err != nil {
-		t.Fatal(err)
-	}
-	u := ui.New(e.Env, dir, false)
-	if err := Apply(u, false); err != nil {
-		t.Fatal(err)
-	}
+	e, u := appliedHome(t)
 	if err := os.Remove(filepath.Join(e.Home, ".bashrc")); err != nil {
 		t.Fatal(err)
 	}
@@ -325,15 +311,7 @@ func TestDiffColor(t *testing.T) {
 		{"pipe", false, false, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			e := envtest.New(t)
-			dir := t.TempDir()
-			if err := os.CopyFS(dir, dotfiles.FS); err != nil {
-				t.Fatal(err)
-			}
-			u := ui.New(e.Env, dir, false)
-			if err := Apply(u, false); err != nil {
-				t.Fatal(err)
-			}
+			e, u := appliedHome(t)
 			if err := os.WriteFile(filepath.Join(e.Home, ".zshrc"), []byte("local edit\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}
@@ -347,4 +325,186 @@ func TestDiffColor(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestDiffJSON(t *testing.T) {
+	e, u := appliedHome(t)
+	t.Run("clean home", func(t *testing.T) {
+		e.Out.Reset()
+		if err := DiffJSON(u); err != nil {
+			t.Fatal(err)
+		}
+		if out := e.Out.String(); !strings.HasSuffix(out, "]\n") {
+			t.Errorf("DiffJSON() output does not end with a closing bracket and newline:\n%s", out)
+		}
+		var entries []map[string]string
+		if err := json.Unmarshal(e.Out.Bytes(), &entries); err != nil {
+			t.Fatal(err)
+		}
+		if want := len(sourceFiles()); len(entries) != want {
+			t.Errorf("DiffJSON() wrote %d entries, want %d", len(entries), want)
+		}
+		for _, entry := range entries {
+			if entry["action"] != "keep" {
+				t.Errorf("%s: action = %q, want keep", entry["dst"], entry["action"])
+			}
+			if diff, ok := entry["diff"]; ok {
+				t.Errorf("%s: kept file has diff %q", entry["dst"], diff)
+			}
+		}
+	})
+	if err := os.Remove(filepath.Join(e.Home, ".bashrc")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Join(e.Home, ".zshrc"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(e.Home, ".bash_profile"), []byte("local edit\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Exercise JSON output with terminal color available.
+	e.StdoutTTY = true
+
+	e.Out.Reset()
+	if err := DiffJSON(u); err != nil {
+		t.Fatal(err)
+	}
+	out := e.Out.String()
+	if !strings.HasSuffix(out, "]\n") {
+		t.Errorf("DiffJSON() output is not one plain JSON array:\n%s", out)
+	}
+	var entries []map[string]string
+	if err := json.Unmarshal(e.Out.Bytes(), &entries); err != nil {
+		t.Fatal(err)
+	}
+	if want := len(sourceFiles()); len(entries) != want {
+		t.Errorf("DiffJSON() wrote %d entries, want %d", len(entries), want)
+	}
+	byDst := map[string]map[string]string{}
+	for _, entry := range entries {
+		if strings.Contains(entry["diff"], "\x1b[") {
+			t.Errorf("%s: diff has terminal colors: %q", entry["dst"], entry["diff"])
+		}
+		byDst[entry["dst"]] = entry
+	}
+
+	for _, tt := range []struct {
+		dst, kind, action, src, diff string
+	}{
+		{".config/git/config", "copy", "keep", "config/git/config", ""},
+		{".bashrc", "copy", "create", "config/sh/.shrc", "--- /dev/null\n+++ b/.bashrc\n@@ "},
+		{".zshrc", "copy", "update", "config/sh/.shrc", "mode 0600 -> 0644\n--- a/.zshrc\n+++ b/.zshrc\n"},
+		{".bash_profile", "copy", "conflict", "config/sh/.shrc", "--- a/.bash_profile\n+++ b/.bash_profile\n@@ "},
+	} {
+		entry, ok := byDst[tt.dst]
+		if !ok {
+			t.Errorf("DiffJSON() omitted %s", tt.dst)
+			continue
+		}
+		if entry["kind"] != tt.kind || entry["action"] != tt.action || entry["src"] != tt.src {
+			t.Errorf("%s: kind=%q action=%q src=%q, want %q %q %q", tt.dst, entry["kind"], entry["action"], entry["src"], tt.kind, tt.action, tt.src)
+		}
+		switch {
+		case tt.diff == "":
+			if _, ok := entry["diff"]; ok {
+				t.Errorf("%s: kept file has diff %q", tt.dst, entry["diff"])
+			}
+		case tt.action == "update":
+			if entry["diff"] != tt.diff {
+				t.Errorf("%s: diff = %q, want %q", tt.dst, entry["diff"], tt.diff)
+			}
+		case !strings.HasPrefix(entry["diff"], tt.diff):
+			t.Errorf("%s: diff = %q, want prefix %q", tt.dst, entry["diff"], tt.diff)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(e.Home, ".bashrc")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("DiffJSON() wrote .bashrc: %v", err)
+	}
+}
+
+func TestDiffJSONInvalidUTF8(t *testing.T) {
+	e, u := appliedHome(t)
+	const dst = ".bash_profile"
+	if err := os.WriteFile(filepath.Join(e.Home, dst), []byte("local edit \xff\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	e.Out.Reset()
+	if err := DiffJSON(u); err != nil {
+		t.Fatal(err)
+	}
+	if !utf8.Valid(e.Out.Bytes()) {
+		t.Fatal("DiffJSON() returned invalid UTF-8")
+	}
+	var entries []map[string]string
+	if err := json.Unmarshal(e.Out.Bytes(), &entries); err != nil {
+		t.Fatalf("DiffJSON() returned invalid JSON: %v", err)
+	}
+	for _, entry := range entries {
+		if entry["dst"] != dst {
+			continue
+		}
+		if entry["action"] != "conflict" {
+			t.Errorf("%s: action = %q, want conflict", dst, entry["action"])
+		}
+		if diff := entry["diff"]; !strings.Contains(diff, "\uFFFD") || strings.Contains(diff, "\xff") {
+			t.Errorf("%s: diff = %q, want U+FFFD in place of 0xff", dst, diff)
+		}
+		return
+	}
+	t.Errorf("DiffJSON() omitted %s", dst)
+}
+
+func TestDiffJSONRemoval(t *testing.T) {
+	e := envtest.New(t)
+	const rel = ".agents/skills/vendor.json"
+	path := filepath.Join(e.Home, rel)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("{}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	planned := applyPlan{stale: []staleFile{{rel: rel, root: ".agents/skills"}}}
+	got, err := planned.entries(e.Home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	enc := json.NewEncoder(e.Out)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(got); err != nil {
+		t.Fatal(err)
+	}
+	want := `[{"kind":"remove","action":"remove","dst":"` + rel + `","diff":"--- a/` + rel + `\n+++ /dev/null\n@@ -1 +0,0 @@\n-{}\n"}]` + "\n"
+	if got := e.Out.String(); got != want {
+		t.Errorf("encoded removal = %q, want %q", got, want)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Errorf("file after diff: %v", err)
+	}
+}
+
+func TestDiffJSONEmptyPlan(t *testing.T) {
+	entries, err := applyPlan{}.entries(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, err := json.Marshal(entries); err != nil || string(data) != "[]" {
+		t.Errorf("empty plan encodes as %s, %v, want []", data, err)
+	}
+}
+
+func appliedHome(t *testing.T) (*envtest.Env, *ui.UI) {
+	t.Helper()
+	e := envtest.New(t)
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, dotfiles.FS); err != nil {
+		t.Fatal(err)
+	}
+	u := ui.New(e.Env, dir, false)
+	if err := Apply(u, false); err != nil {
+		t.Fatal(err)
+	}
+	return e, u
 }

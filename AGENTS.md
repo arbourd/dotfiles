@@ -12,7 +12,7 @@ Start each commit subject with `<scope>: `, using the directory, app, or compone
 
 When testing local changes, use the Go binary built from `cmd/dot` with `DOT_DIR` set to your checkout. Keep `dot` compatible with macOS.
 
-When changing the source, history, or apply rules, read [ARCHITECTURE.md](ARCHITECTURE.md).
+When changing the source, history, apply rules, or diff output, read [ARCHITECTURE.md](ARCHITECTURE.md).
 
 Dotfile changes ship in the release binary. GoReleaser builds releases from `v*` tags through the `release` job in `.github/workflows/ci.yml`. Agents never push tags or publish releases.
 
