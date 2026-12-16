@@ -34,13 +34,13 @@ func DefaultTargets() Targets {
 		Install: []Target{
 			{"brew", "installs homebrew packages", install.Brew, nil},
 			{"defaults", "installs macos defaults", install.Defaults, nil},
+			{"rex", "installs Rex.app preferences from config/rex/defaults.sh", install.Rex, nil},
 			{"fisher", "installs fisher packages", install.Fisher, nil},
 			{"vim", "installs vim and neovim plugins (neovim when installed)", install.Vim, nil},
 		},
 		Merge: []Target{
 			{"claude", "merges config/agents/claude/settings.jsonc into ~/.claude/settings.json and config.jsonc into ~/.claude.json, then updates marketplaces", merge.Claude, merge.PreviewClaude},
 			{"codex", "merges config/agents/codex/config.toml into ~/.codex/config.toml", merge.Codex, merge.PreviewCodex},
-			{"rex", "writes pinned Rex.app preferences with defaults write", merge.Rex, nil},
 		},
 	}
 }

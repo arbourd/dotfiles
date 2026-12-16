@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This repository automates a macOS environment. For configuration that an app rewrites, add a `dot merge` target.
+This repository automates a macOS environment. For a configuration file that an app rewrites, add a `dot merge` target. For app preferences that `defaults write` sets, add a `dot install` target.
 
 ## Commits
 

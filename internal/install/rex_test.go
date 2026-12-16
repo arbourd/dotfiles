@@ -1,4 +1,4 @@
-package merge
+package install
 
 import (
 	"errors"
@@ -12,6 +12,8 @@ import (
 	"github.com/arbourd/dotfiles/internal/ui"
 )
 
+const rexHeading = "\nRex settings\n\n"
+
 func TestRexSkipsWithoutPreferences(t *testing.T) {
 	t.Parallel()
 	e := envtest.New(t)
@@ -20,7 +22,7 @@ func TestRexSkipsWithoutPreferences(t *testing.T) {
 	if err := Rex(t.Context(), u); err != nil {
 		t.Fatal(err)
 	}
-	want := "skipped  rex settings: no preferences yet, launch Rex once and rerun\n"
+	want := rexHeading + "skipped  rex settings: no preferences yet, launch Rex once and run dot install rex\n"
 	if got := e.Out.String(); got != want {
 		t.Errorf("output = %q, want %q", got, want)
 	}
@@ -38,7 +40,7 @@ func TestRexRunsSettingsScript(t *testing.T) {
 		fail    bool
 		wantOut string
 	}{
-		{"merged", false, "merged   rex settings → com.superlogical.rex\n"},
+		{"script succeeds", false, "ok       rex settings\n"},
 		{"script fails", true, ""},
 	}
 	for _, tt := range tests {
@@ -58,7 +60,7 @@ func TestRexRunsSettingsScript(t *testing.T) {
 			if (err != nil) != tt.fail {
 				t.Fatalf("err = %v, fail = %v", err, tt.fail)
 			}
-			if got := e.Out.String(); got != "ran\n"+tt.wantOut {
+			if got := e.Out.String(); got != rexHeading+"ran\n"+tt.wantOut {
 				t.Errorf("output = %q", got)
 			}
 			if got := e.Fake.Lines(); len(got) != 2 || got[0] != "defaults read com.superlogical.rex" || got[1] != "sh "+script {
