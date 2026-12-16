@@ -87,10 +87,16 @@
   "config/rex/defaults.sh": [
     "c965bc015062e7459b96ee2905ef09b353379f611d203492205777c41e5b0c80"
   ],
+  "config/sh/.bashrc": [
+    "453d24e01ebfb3a09ccb7354ab8016c38d9ab5ffc9365bb28ae201f9d8d1a23d"
+  ],
   "config/sh/.shrc": [
     "d6f484813a3ed25092216edbbd9a95bc91ca99bee30309a57420528c6ae7f123",
     "1c8c6684feec5bc3e63d8ac19d2df7c7d921480ae803463a32d7b7467b1c8fc3",
     "2c8364116874a552f394a2f6f3ef1370cb385d70454928f64fa5f9fd4ad7c844"
+  ],
+  "config/sh/.zshrc": [
+    "bd5b90e42175068acb919946938e00b54a6ff50ef977152c741b00705d2a3e4a"
   ],
   "config/sh/config.fish": [
     "01f0f51fe67c427b5ef4f3a9bec63d89de226f620a911d7136baace0bf356bc2",

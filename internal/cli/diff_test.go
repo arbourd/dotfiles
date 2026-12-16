@@ -67,7 +67,7 @@ func TestDiffJSONPlanError(t *testing.T) {
 	if err := os.CopyFS(e.DotDir, dotfiles.FS); err != nil {
 		t.Fatal(err)
 	}
-	src := filepath.Join(e.DotDir, "config", "sh", ".shrc")
+	src := filepath.Join(e.DotDir, "config", "sh", ".bashrc")
 	if err := os.Remove(src); err != nil {
 		t.Fatal(err)
 	}

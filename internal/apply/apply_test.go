@@ -392,9 +392,9 @@ func TestDiffJSON(t *testing.T) {
 		dst, kind, action, src, diff string
 	}{
 		{".config/git/config", "copy", "keep", "config/git/config", ""},
-		{".bashrc", "copy", "create", "config/sh/.shrc", "--- /dev/null\n+++ b/.bashrc\n@@ "},
-		{".zshrc", "copy", "update", "config/sh/.shrc", "mode 0600 -> 0644\n--- a/.zshrc\n+++ b/.zshrc\n"},
-		{".bash_profile", "copy", "conflict", "config/sh/.shrc", "--- a/.bash_profile\n+++ b/.bash_profile\n@@ "},
+		{".bashrc", "copy", "create", "config/sh/.bashrc", "--- /dev/null\n+++ b/.bashrc\n@@ "},
+		{".zshrc", "copy", "update", "config/sh/.zshrc", "mode 0600 -> 0644\n--- a/.zshrc\n+++ b/.zshrc\n"},
+		{".bash_profile", "copy", "conflict", "config/sh/.bashrc", "--- a/.bash_profile\n+++ b/.bash_profile\n@@ "},
 	} {
 		entry, ok := byDst[tt.dst]
 		if !ok {

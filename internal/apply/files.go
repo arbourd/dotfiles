@@ -26,9 +26,9 @@ const (
 )
 
 var copies = []file{
-	{"config/sh/.shrc", ".bash_profile", 0o644},
-	{"config/sh/.shrc", ".bashrc", 0o644},
-	{"config/sh/.shrc", ".zshrc", 0o644},
+	{"config/sh/.bashrc", ".bash_profile", 0o644},
+	{"config/sh/.bashrc", ".bashrc", 0o644},
+	{"config/sh/.zshrc", ".zshrc", 0o644},
 	{"config/sh/config.fish", ".config/fish/config.fish", 0o644},
 	{"config/sh/fish_plugins", ".config/fish/fish_plugins", 0o644},
 	{"config/sh/config.nu", "Library/Application Support/nushell/config.nu", 0o644},

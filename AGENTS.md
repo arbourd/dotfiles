@@ -62,7 +62,7 @@ Keep manual review for Renovate's grouped `vendored skills` PR. If the PR adds o
 
 ## Shell
 
-Put primary shell configuration in `config/sh/config.fish`, bash/zsh fallback code in `config/sh/.shrc`, and Nushell configuration in `config/sh/config.nu`. Keep shared fallback code POSIX. Guard shell-specific code with `$BASH_VERSION` or `$ZSH_VERSION`.
+Put primary shell configuration in `config/sh/config.fish` and Nushell configuration in `config/sh/config.nu`. Put Bash fallback code in `config/sh/.bashrc` and Zsh fallback code in `config/sh/.zshrc`.
 
 Keep private environment variables in `~/.config/fish/private.fish` and private Git configuration in `~/.config/git/private`. Keep both files untracked.
 
