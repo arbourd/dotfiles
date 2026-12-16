@@ -2,17 +2,14 @@
 
 # Compare config/homebrew/Brewfile with installed formulae and casks.
 
+use lib.nu fail
+
 const ROOT = path self | path dirname | path join ../../../.. | path expand
 const BREWFILE = $ROOT | path join config homebrew Brewfile
 const BREW_ENV = {
     HOMEBREW_NO_AUTO_UPDATE: '1'
     HOMEBREW_NO_ENV_HINTS: '1'
     HOMEBREW_BUNDLE_NO_LOCK: '1'
-}
-
-def fail [message: string] {
-    print -e $"compare.nu: ($message)"
-    exit 1
 }
 
 def brew [...args: string]: nothing -> string {

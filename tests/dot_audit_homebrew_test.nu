@@ -1,14 +1,10 @@
-# Tests for the homebrew-drift skill's compare.nu, run with:
-#   tests/run
-
 use std/assert
 use std/testing *
-
-const DOTFILES = (path self | path dirname | path dirname)
+use dot_audit.nu [copy-scripts SCRIPTS]
 
 @before-each
 def setup [] {
-    {home: (mktemp -d)}
+    {home: (mktemp -d -t homebrew-audit.XXXXXX)}
 }
 
 @after-each
@@ -17,9 +13,8 @@ def teardown [] {
 }
 
 def brew-fixture [home: string]: nothing -> string {
-    let skill = $"($home)/repo/.agents/skills/homebrew-drift/scripts"
-    mkdir $skill $"($home)/bin"
-    cp $"($DOTFILES)/.agents/skills/homebrew-drift/scripts/compare.nu" $skill
+    copy-scripts ($home | path join repo) | ignore
+    mkdir ($home | path join bin)
     $"($home)/bin/brew"
 }
 
@@ -45,17 +40,20 @@ esac
 
 def _compare [ctx: record]: nothing -> record {
     let h = $ctx.home
-    let r = ^env $"FAKE_HOME=($h)" $"BREW=($h)/bin/brew" nu $"($h)/repo/.agents/skills/homebrew-drift/scripts/compare.nu" o+e>| complete
+    let script = $h | path join repo $SCRIPTS homebrew.nu
+    let r = with-env {FAKE_HOME: $h, BREW: ($h | path join bin brew)} {
+        ^nu -n $script o+e>| complete
+    }
     {status: $r.exit_code, output: $r.stdout}
 }
 
-# _report <output> returns the report lines after the Brewfile header.
 def _report [output: string]: nothing -> list<string> {
+    # Skip the temporary Brewfile path and the blank line.
     $output | lines | skip 2
 }
 
 @test
-def "homebrew-drift compare.nu reports installed-but-unlisted and listed-but-missing, formulae and casks" [] {
+def "dot-audit homebrew reports missing and unlisted formulae and casks" [] {
     let c = $in
     _compare_setup $c.home "git\nwget" "slack\nfirefox" "git\njq\narbourd/tap/awman" {
         formulae: [
@@ -73,7 +71,7 @@ def "homebrew-drift compare.nu reports installed-but-unlisted and listed-but-mis
     }
 
     let r = _compare $c
-    assert equal $r.status 0
+    assert equal $r.status 0 $r.output
     assert equal (_report $r.output) [
         '## Not in Brewfile' 'formula jq' 'formula arbourd/tap/awman' 'cask vlc'
         '' '## Not installed' 'formula wget' 'cask firefox'
@@ -81,7 +79,7 @@ def "homebrew-drift compare.nu reports installed-but-unlisted and listed-but-mis
 }
 
 @test
-def "homebrew-drift compare.nu matches tap-qualified names, aliases, and old names" [] {
+def "dot-audit homebrew matches tap-qualified names, aliases, and old names" [] {
     let c = $in
     _compare_setup $c.home "arbourd/tap/go\nkubectl\nexa" iterm "go\nkubernetes-cli\neza" {
         formulae: [
@@ -94,25 +92,25 @@ def "homebrew-drift compare.nu matches tap-qualified names, aliases, and old nam
     }
 
     let r = _compare $c
-    assert equal $r.status 0
+    assert equal $r.status 0 $r.output
     assert equal (_report $r.output) ['## Not in Brewfile' '(none)' '' '## Not installed' '(none)']
 }
 
 @test
-def "homebrew-drift compare.nu errors when brew fails or cannot start" [] {
+def "dot-audit homebrew errors when brew fails or cannot start" [] {
     let c = $in
     let brew = brew-fixture $c.home
     "#!/bin/sh\necho boom >&2\nexit 1\n" | save $brew
     ^chmod +x $brew
 
     let r = _compare $c
-    assert equal $r.status 1
+    assert equal $r.status 1 $r.output
     assert str contains $r.output boom
     assert not ($r.output | str contains '## Not in Brewfile')
 
     rm $brew
 
     let r = _compare $c
-    assert equal $r.status 1
+    assert equal $r.status 1 $r.output
     assert str contains $r.output $"($c.home)/bin/brew"
 }

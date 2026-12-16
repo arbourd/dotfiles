@@ -1,10 +1,8 @@
-# Run these tests with tests/run.
-
 use std/assert
 use std/testing *
 
 const DOTFILES = path self | path dirname | path dirname
-const SCRIPT = $DOTFILES | path join '.agents/skills/rex-settings-audit/scripts/compare.nu'
+const SCRIPT = $DOTFILES | path join '.agents/skills/dot-audit/scripts/rex.nu'
 
 @before-each
 def setup [] {
@@ -16,7 +14,6 @@ def teardown [] {
     rm -rf $in.home
 }
 
-# Runs compare.nu on a repo script and a live plist dict body in a scratch home.
 def _compare [home: path, repo: string, dict: string]: nothing -> record {
     let repo_file = $home | path join 'defaults.sh'
     let plist_file = $home | path join 'live.plist'
@@ -35,7 +32,7 @@ def _compare [home: path, repo: string, dict: string]: nothing -> record {
 }
 
 @test
-def "rex-settings-audit compare.nu reports unapplied values, live drift, and missing defaults" [] {
+def "dot-audit rex reports unapplied values, live drift, and missing defaults" [] {
     let home = $in.home
     let repo = [
         '# Default: system'
@@ -58,7 +55,7 @@ def "rex-settings-audit compare.nu reports unapplied values, live drift, and mis
         '<key>Workspace.lastFocusedSession</key><data>AAAA</data>'
     ] | str join "\n"
     let result = _compare $home $repo $dict
-    assert equal $result.status 0
+    assert equal $result.status 0 $result.output
     assert equal $result.output ([
         '# Unapplied: in config/rex/defaults.sh, not yet in the live domain'
         'Workspace.tabsFill ours=true live=false'
@@ -75,19 +72,18 @@ def "rex-settings-audit compare.nu reports unapplied values, live drift, and mis
 }
 
 @test
-def "rex-settings-audit compare.nu fails with one line on an unsupported type" [] {
+def "dot-audit rex fails with one line on an unsupported type" [] {
     let result = _compare $in.home 'defaults write com.superlogical.rex Workspace.x -dict a b' ''
-    assert equal $result.status 1
-    assert str contains $result.output 'compare.nu: '
-    assert str contains $result.output 'unsupported type -dict'
+    assert equal $result.status 1 $result.output
+    assert equal $result.output $"audit: ($in.home)/defaults.sh:2: unsupported type -dict"
 }
 
 @test
-def "rex-settings-audit compare.nu passes on the repo defaults script" [] {
+def "dot-audit rex parses the repo defaults script and its default comments" [] {
     let home = $in.home
     let repo = open --raw ($DOTFILES | path join 'config/rex/defaults.sh')
     let result = _compare $home $repo ''
-    assert equal $result.status 0
+    assert equal $result.status 0 $result.output
     assert str contains $result.output ' live=unset'
     assert not ($result.output | str contains 'line=')
 }

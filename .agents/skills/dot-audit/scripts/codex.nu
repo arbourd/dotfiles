@@ -2,7 +2,7 @@
 
 # Report changes from the checkout’s dot merge codex preview.
 
-use ../../settings-audit.nu *
+use lib.nu *
 
 const ROOT = path self | path dirname | path join ../../../.. | path expand
 
@@ -12,21 +12,6 @@ const LOCAL_KEYS = [
     cli_auth_credentials_store mcp_oauth_credentials_store hooks.state
     tui.model_availability_nux tui.screen_reader_detection_done
 ]
-
-def unapplied [ours: record, live: record, merged: record, prefix: string = '']: nothing -> list<string> {
-    $ours | items {|key, value|
-        let dotted = $"($prefix)($key)"
-        let expected = $merged | get $key
-        let has = $key in $live
-        let live_value = $live | get -o $key
-        if ($value | is-record) and ($live_value | is-record) {
-            unapplied $value $live_value $expected $"($dotted)."
-        } else if not $has or $expected != $live_value {
-            let current = if $has { preview $dotted $live_value } else { 'undefined' }
-            [$"($dotted) ours=(preview $dotted $expected) live=($current)"]
-        } else { [] }
-    } | flatten
-}
 
 def drift [live: record, ours: record, prefix: string = '']: nothing -> list<string> {
     $live | items {|key, value|
@@ -44,10 +29,20 @@ def drift [live: record, ours: record, prefix: string = '']: nothing -> list<str
 
 def main [] {
     let file = merge-preview $ROOT codex | first
+    let all = changes $file.live $file.merged
+    let drift_lines = drift $file.live $file.repo
+    let risks = $all | where {|c| loses $c.before $c.after }
 
-    print '# Unapplied: in config.toml, not yet in ~/.codex/config.toml'
-    for line in (unapplied $file.repo $file.live $file.merged) { print $line }
-
-    print "\n# Live drift: set in ~/.codex/config.toml, not in config.toml"
-    for line in (drift $file.live $file.repo) { print $line }
+    [
+        ...(header $file)
+        ''
+        '## Unapplied'
+        ...($all | each {|c| change-line $c } | default -e ['(none)'])
+        ''
+        '## Live drift'
+        ...($drift_lines | default -e ['(none)'])
+        ''
+        '## Merge risks'
+        ...($risks | each {|c| change-line $c } | default -e ['(none)'])
+    ] | str join "\n" | print
 }
