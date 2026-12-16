@@ -25,6 +25,10 @@ const (
 	conflict
 )
 
+func (a action) String() string {
+	return [...]string{keep: "keep", create: "create", write: "update", conflict: "conflict"}[a]
+}
+
 type change struct {
 	file
 	data   []byte

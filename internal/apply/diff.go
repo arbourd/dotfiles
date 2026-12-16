@@ -2,6 +2,7 @@ package apply
 
 import (
 	"bufio"
+	"encoding/json"
 	"fmt"
 	"io"
 	"io/fs"
@@ -29,6 +30,53 @@ func Diff(u *ui.UI) error {
 	return writeDiff(u.Env.Stdout, home, planned, options)
 }
 
+// DiffJSON previews the apply plan as a JSON array, including unchanged files.
+func DiffJSON(u *ui.UI) error {
+	home := filepath.Clean(u.Env.Home)
+	planned, err := plan(u.Dir, home, false)
+	if err != nil {
+		return err
+	}
+	entries, err := planned.entries(home)
+	if err != nil {
+		return err
+	}
+	enc := json.NewEncoder(u.Env.Stdout)
+	enc.SetEscapeHTML(false)
+	return enc.Encode(entries)
+}
+
+type entry struct {
+	Kind   string `json:"kind"`
+	Action string `json:"action"`
+	Src    string `json:"src,omitempty"`
+	Dst    string `json:"dst"`
+	Diff   string `json:"diff,omitempty"`
+}
+
+func (p applyPlan) entries(home string) ([]entry, error) {
+	// Allocate the slice so an empty plan encodes as [].
+	entries := make([]entry, 0, len(p.changes)+len(p.stale))
+	options := []textdiff.Option{textdiff.IndentHeuristic()}
+	for _, c := range p.changes {
+		var diff strings.Builder
+		if c.action != keep {
+			if err := writeChange(&diff, home, c, options); err != nil {
+				return nil, err
+			}
+		}
+		entries = append(entries, entry{Kind: "copy", Action: c.action.String(), Src: c.src, Dst: c.dst, Diff: diff.String()})
+	}
+	for _, f := range p.stale {
+		var diff strings.Builder
+		if err := writeRemoval(&diff, home, f, options); err != nil {
+			return nil, err
+		}
+		entries = append(entries, entry{Kind: "remove", Action: "remove", Dst: f.rel, Diff: diff.String()})
+	}
+	return entries, nil
+}
+
 func writeDiff(w io.Writer, home string, planned applyPlan, options []textdiff.Option) error {
 	out := bufio.NewWriter(w)
 	var counts [conflict + 1]int
@@ -37,32 +85,15 @@ func writeDiff(w io.Writer, home string, planned applyPlan, options []textdiff.O
 		if c.action == keep {
 			continue
 		}
-		before, old := "/dev/null", ""
-		var mode fs.FileMode
-		if c.action != create {
-			before = "a/" + c.dst
-			var err error
-			old, mode, err = diffContents(filepath.Join(home, c.dst))
-			if err != nil {
-				return err
-			}
-		}
 		if c.action == conflict {
 			fmt.Fprintf(out, "Conflict: %s\n", c.dst)
 		}
-		if c.action != create && mode.IsRegular() && mode.Perm() != c.mode {
-			fmt.Fprintf(out, "mode %04o -> %04o\n", mode.Perm(), c.mode)
-		}
-		if err := writeUnified(out, before, "b/"+c.dst, old, string(c.data), options); err != nil {
+		if err := writeChange(out, home, c, options); err != nil {
 			return err
 		}
 	}
 	for _, f := range planned.stale {
-		old, _, err := diffContents(filepath.Join(home, f.rel))
-		if err != nil {
-			return err
-		}
-		if err := writeUnified(out, "a/"+f.rel, "/dev/null", old, "", options); err != nil {
+		if err := writeRemoval(out, home, f, options); err != nil {
 			return err
 		}
 	}
@@ -73,6 +104,28 @@ func writeDiff(w io.Writer, home string, planned applyPlan, options []textdiff.O
 			counts[create], counts[write], len(planned.stale), counts[conflict])
 	}
 	return out.Flush()
+}
+
+func writeChange(w io.Writer, home string, c change, options []textdiff.Option) error {
+	if c.action == create {
+		return writeUnified(w, "/dev/null", "b/"+c.dst, "", string(c.data), options)
+	}
+	old, mode, err := diffContents(filepath.Join(home, c.dst))
+	if err != nil {
+		return err
+	}
+	if mode.IsRegular() && mode.Perm() != c.mode {
+		fmt.Fprintf(w, "mode %04o -> %04o\n", mode.Perm(), c.mode)
+	}
+	return writeUnified(w, "a/"+c.dst, "b/"+c.dst, old, string(c.data), options)
+}
+
+func writeRemoval(w io.Writer, home string, f staleFile, options []textdiff.Option) error {
+	old, _, err := diffContents(filepath.Join(home, f.rel))
+	if err != nil {
+		return err
+	}
+	return writeUnified(w, "a/"+f.rel, "/dev/null", old, "", options)
 }
 
 // writeUnified writes a unified diff and keeps the header when only the mode differs.
