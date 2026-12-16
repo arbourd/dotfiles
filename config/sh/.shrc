@@ -1,22 +1,31 @@
 ## Exports
 #
-export EDITOR=vim
-
-export PATH=$HOME/.local/bin:$PATH
-export PATH=$HOME/go/bin:$PATH
-export PATH=$HOME/.cargo/bin:$PATH
-export PATH=/opt/homebrew/opt/rustup/bin:$PATH
 
 export DISABLE_TELEMETRY=1
 export DO_NOT_TRACK=1
+export EDITOR=vim
+export PATH="$HOME/.local/bin:$HOME/go/bin:$HOME/.cargo/bin:/opt/homebrew/opt/rustup/bin:$PATH"
 
 ## Initializations
 #
-if [ -n "${BASH_VERSION:-}" ]; then
+
+__shell_name() {
+    if [ -n "${ZSH_VERSION:-}" ]; then
+        printf '%s\n' zsh
+    elif [ -n "${BASH_VERSION:-}" ]; then
+        printf '%s\n' bash
+    fi
+}
+
+if [ -e /opt/homebrew/bin/brew ]; then eval "$(/opt/homebrew/bin/brew shellenv)"; fi
+if [ -e /opt/homebrew/bin/wt ]; then eval "$(/opt/homebrew/bin/wt config shell init "$(__shell_name)")"; fi
+if [ -e /opt/homebrew/bin/zoxide ]; then eval "$(/opt/homebrew/bin/zoxide init "$(__shell_name)")"; fi
+
+if [ "$(__shell_name)" = bash ]; then
     [[ -r "/opt/homebrew/etc/profile.d/bash_completion.sh" ]] && . "/opt/homebrew/etc/profile.d/bash_completion.sh"
 fi
 
-if [ -n "${ZSH_VERSION:-}" ]; then
+if [ "$(__shell_name)" = zsh ]; then
     bindkey -e
     bindkey -M emacs '^[[1;3D' backward-word
     bindkey -M emacs '^[[1;3C' forward-word
@@ -27,17 +36,7 @@ if [ -n "${ZSH_VERSION:-}" ]; then
     eval 'if [[ -n ~/.zcompdump(#qN.mh+24) ]]; then compinit; else compinit -C; fi'
 fi
 
-if [ -e /opt/homebrew/bin/brew ]; then eval "$(/opt/homebrew/bin/brew shellenv)"; fi
-
-if [ -e /opt/homebrew/bin/zoxide ]; then
-    if [ -n "${ZSH_VERSION:-}" ]; then eval "$(/opt/homebrew/bin/zoxide init zsh)"
-    elif [ -n "${BASH_VERSION:-}" ]; then eval "$(/opt/homebrew/bin/zoxide init bash)"; fi
-fi
-
-if command -v wt >/dev/null 2>&1; then
-    if [ -n "${ZSH_VERSION:-}" ]; then eval "$(command wt config shell init zsh)"
-    elif [ -n "${BASH_VERSION:-}" ]; then eval "$(command wt config shell init bash)"; fi
-fi
+unset -f __shell_name
 
 ## Aliases
 #
