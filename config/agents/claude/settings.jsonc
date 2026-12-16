@@ -1,6 +1,8 @@
 // source: https://code.claude.com/docs/en/settings-reference#settings-index
 {
   // Default: unset.
+  "disableAgentView": true,
+  // Default: unset.
   "enabledPlugins": {
     "agent-skills@addy-agent-skills": true,
     "claude-md-management@claude-plugins-official": true,
