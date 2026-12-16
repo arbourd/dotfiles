@@ -25,6 +25,8 @@ queue = []
 
 [features]
 # Default: true
+daemon_auto_start = false
+# Default: true
 mentions_v2 = false
 
 [marketplaces.agent-skills]
