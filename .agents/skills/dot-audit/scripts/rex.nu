@@ -1,6 +1,8 @@
 #!/usr/bin/env nu
 # Compares config/rex/defaults.sh with the live com.superlogical.rex preferences.
-# Usage: nu .agents/skills/rex-settings-audit/scripts/compare.nu (read-only).
+# Usage: nu .agents/skills/dot-audit/scripts/rex.nu (read-only).
+
+use lib.nu fail
 
 const DOMAIN = 'com.superlogical.rex'
 const REPO_PATH = path self | path dirname | path join '../../../../config/rex/defaults.sh' | path expand
@@ -20,11 +22,6 @@ const LOCAL_PATTERNS = ['^NS', '^SU', '^Shortcuts\..*Prompt$']
 
 def is-local [key: string]: nothing -> bool {
     $key in $LOCAL_KEYS or ($LOCAL_PATTERNS | any {|pattern| $key =~ $pattern })
-}
-
-def fail [message: string] {
-    print -e $"compare.nu: ($message)"
-    exit 1
 }
 
 # Converts one plist XML node to a nu value. Data blobs stay opaque.

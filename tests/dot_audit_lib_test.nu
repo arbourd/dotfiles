@@ -1,9 +1,9 @@
 use std/assert
 use std/testing *
-use ../.agents/skills/settings-audit.nu preview
+use ../.agents/skills/dot-audit/scripts/lib.nu preview
 
 @test
-def "settings-audit preview redacts secrets and keeps other values" [] {
+def "dot-audit lib preview redacts secrets and keeps other values" [] {
     let cases = [
         [key value expected];
         [credentials.value 'FAKE_LIVE' '"<redacted>"']
