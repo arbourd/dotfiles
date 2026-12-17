@@ -69,12 +69,14 @@ type app struct {
 	helpErr error
 }
 
-func (a *app) ui() (*ui.UI, func(), error) {
+// withSource opens the dotfiles source, runs run with a UI for it, and then cleans up.
+func (a *app) withSource(run func(*ui.UI) error) error {
 	dir, cleanup, err := source.Open(a.env)
 	if err != nil {
-		return nil, nil, err
+		return err
 	}
-	return ui.New(a.env, dir, a.verbose), cleanup, nil
+	defer cleanup()
+	return run(ui.New(a.env, dir, a.verbose))
 }
 
 func (a *app) root() *cobra.Command {
@@ -156,12 +158,9 @@ func (a *app) applyCommand() *cobra.Command {
 		Short: "copies dotfiles into the home directory",
 		Args:  noArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
-			u, cleanup, err := a.ui()
-			if err != nil {
-				return err
-			}
-			defer cleanup()
-			return apply.Apply(u, force)
+			return a.withSource(func(u *ui.UI) error {
+				return apply.Apply(u, force)
+			})
 		},
 	}
 	cmd.Flags().BoolVar(&force, "force", false, "overwrites conflicting files")
@@ -175,15 +174,12 @@ func (a *app) diffCommand() *cobra.Command {
 		Short: "previews changes to copied dotfiles",
 		Args:  noArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
-			u, cleanup, err := a.ui()
-			if err != nil {
-				return err
-			}
-			defer cleanup()
-			if asJSON {
-				return apply.DiffJSON(u)
-			}
-			return apply.Diff(u)
+			return a.withSource(func(u *ui.UI) error {
+				if asJSON {
+					return apply.DiffJSON(u)
+				}
+				return apply.Diff(u)
+			})
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "prints the plan for copied files and removals as one JSON array")
@@ -232,23 +228,20 @@ func (a *app) targetCommand(name, short string, ts []Target) *cobra.Command {
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			selected, _ := selectTargets(name, ts, args)
-			u, cleanup, err := a.ui()
-			if err != nil {
-				return err
-			}
-			defer cleanup()
-			if dryRun {
-				return preview(a.env.Stdout, u, selected)
-			}
-			if len(args) == 0 && name == "merge" {
-				u.Log("Merging settings")
-			}
-			for _, t := range selected {
-				if err := t.Run(cmd.Context(), u); err != nil {
-					return err
+			return a.withSource(func(u *ui.UI) error {
+				if dryRun {
+					return preview(a.env.Stdout, u, selected)
 				}
-			}
-			return nil
+				if len(args) == 0 && name == "merge" {
+					u.Log("Merging settings")
+				}
+				for _, t := range selected {
+					if err := t.Run(cmd.Context(), u); err != nil {
+						return err
+					}
+				}
+				return nil
+			})
 		},
 	}
 	if slices.ContainsFunc(ts, func(t Target) bool { return t.Preview != nil }) {

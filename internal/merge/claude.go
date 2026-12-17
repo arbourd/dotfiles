@@ -101,16 +101,17 @@ func writeReplace(path string, data []byte) error {
 	return nil
 }
 
+// writeClose sets owner permissions, writes data, and closes f.
 func writeClose(f *os.File, data []byte) error {
-	if err := f.Chmod(0o600); err != nil {
-		f.Close()
-		return err
+	// A restrictive umask can remove owner permissions during os.CreateTemp.
+	err := f.Chmod(0o600)
+	if err == nil {
+		_, err = f.Write(data)
 	}
-	if _, err := f.Write(data); err != nil {
-		f.Close()
-		return err
+	if cerr := f.Close(); err == nil {
+		err = cerr
 	}
-	return f.Close()
+	return err
 }
 
 func claudeMarketplaces(ctx context.Context, u *ui.UI) error {

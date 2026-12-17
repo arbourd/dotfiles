@@ -90,3 +90,18 @@ export def change-line [c: record]: nothing -> string {
     let after = preview-entry $c.key $c.after
     $"($c.key) live=($before) merged=($after)"
 }
+
+export def merge-report [file: record, unapplied: list<string>, drift: list<string>, risks: list<string>]: nothing -> string {
+    [
+        ...(header $file)
+        ''
+        '## Unapplied'
+        ...($unapplied | default -e ['(none)'])
+        ''
+        '## Live drift'
+        ...($drift | default -e ['(none)'])
+        ''
+        '## Merge risks'
+        ...($risks | default -e ['(none)'])
+    ] | str join "\n"
+}
