@@ -31,18 +31,7 @@ def main [] {
     let file = merge-preview $ROOT codex | first
     let all = changes $file.live $file.merged
     let drift_lines = drift $file.live $file.repo
-    let risks = $all | where {|c| loses $c.before $c.after }
+    let risks = $all | where {|c| loses $c.before $c.after } | each {|c| change-line $c }
 
-    [
-        ...(header $file)
-        ''
-        '## Unapplied'
-        ...($all | each {|c| change-line $c } | default -e ['(none)'])
-        ''
-        '## Live drift'
-        ...($drift_lines | default -e ['(none)'])
-        ''
-        '## Merge risks'
-        ...($risks | each {|c| change-line $c } | default -e ['(none)'])
-    ] | str join "\n" | print
+    merge-report $file ($all | each {|c| change-line $c }) $drift_lines $risks | print
 }

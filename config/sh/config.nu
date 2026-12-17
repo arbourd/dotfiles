@@ -15,33 +15,27 @@ $env.PATH = ($env.PATH | prepend [
 #
 
 # Nushell can't source generated code, so write it to the vendor autoload dir, which loads after this file.
-def save-autoload [name: string, generate: closure] {
-    let dir = $nu.data-dir | path join vendor autoload
-    mkdir $dir
-    # The temporary file stays outside the *.nu glob until the atomic rename.
-    let tmp = mktemp --tmpdir-path $dir $"($name).nu.XXXXXX"
+def save-autoload [bin: string, label: string, generate: closure] {
+    if not ($bin | path exists) { return }
+    let name = $bin | path basename
     try {
-        do $generate | save --force $tmp
-        mv --force $tmp ($dir | path join $"($name).nu")
-    } finally {
-        rm --force $tmp
+        let dir = $nu.data-dir | path join vendor autoload
+        mkdir $dir
+        # The temporary file stays outside the *.nu glob until the atomic rename.
+        let tmp = mktemp --tmpdir-path $dir $"($name).nu.XXXXXX"
+        try {
+            do $generate | save --force $tmp
+            mv --force $tmp ($dir | path join $"($name).nu")
+        } finally {
+            rm --force $tmp
+        }
+    } catch {|err|
+        print -e $"($label) initialization failed. ($err.msg)"
     }
 }
 
 let wt = '/opt/homebrew/bin/wt'
-if ($wt | path exists) {
-    try {
-        save-autoload wt { ^$wt config shell init nu }
-    } catch {|err|
-        print -e $"Worktrunk initialization failed. ($err.msg)"
-    }
-}
+save-autoload $wt Worktrunk { ^$wt config shell init nu }
 
 let zoxide = '/opt/homebrew/bin/zoxide'
-if ($zoxide | path exists) {
-    try {
-        save-autoload zoxide { ^$zoxide init nushell }
-    } catch {|err|
-        print -e $"Zoxide initialization failed. ($err.msg)"
-    }
-}
+save-autoload $zoxide Zoxide { ^$zoxide init nushell }

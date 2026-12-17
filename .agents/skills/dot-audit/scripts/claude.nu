@@ -37,18 +37,7 @@ def compare [file: record, denylist: record]: nothing -> string {
     } else { [] }
     let risks = $whole | append ($all | where {|c| loses $c.before $c.after } | each {|c| change-line $c })
 
-    [
-        ...(header $file)
-        ''
-        '## Unapplied'
-        ...($all | each {|c| change-line $c } | default -e ['(none)'])
-        ''
-        '## Live drift'
-        ...($drift_lines | default -e ['(none)'])
-        ''
-        '## Merge risks'
-        ...($risks | default -e ['(none)'])
-    ] | str join "\n"
+    merge-report $file ($all | each {|c| change-line $c }) $drift_lines $risks
 }
 
 def main [] {
