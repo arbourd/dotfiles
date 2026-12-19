@@ -14,18 +14,19 @@ import (
 
 // mergeGroup lists the merged files of one app.
 type mergeGroup struct {
-	id      string
-	app     string
-	preview func(merge.FilePreview) (merge.FilePreview, error)
-	encode  func(any) ([]byte, error)
-	files   []file
+	id         string
+	preview    func(merge.FilePreview) (merge.FilePreview, error)
+	encode     func(any) ([]byte, error)
+	files      []file
+	pluginKeys []string
 }
 
 // mergedFile is the merge behind a planned change.
 type mergedFile struct {
 	merge.FilePreview
-	group    *mergeGroup
-	liveMode fs.FileMode
+	group          *mergeGroup
+	liveMode       fs.FileMode
+	pluginsChanged bool
 }
 
 // PreviewMerged returns an app's file previews in configuration order.
@@ -79,7 +80,20 @@ func planMergedFile(f file, group *mergeGroup, preview merge.FilePreview) (chang
 	if err != nil {
 		return change{}, err
 	}
-	c := change{file: f, data: data, action: write, merged: &mergedFile{FilePreview: preview, group: group}}
+	pluginsChanged, err := group.pluginsChanged(preview.Live, preview.Merged)
+	if err != nil {
+		return change{}, err
+	}
+	c := change{
+		file:   f,
+		data:   data,
+		action: write,
+		merged: &mergedFile{
+			FilePreview:    preview,
+			group:          group,
+			pluginsChanged: pluginsChanged,
+		},
+	}
 	info, err := os.Lstat(preview.LivePath)
 	if errors.Is(err, fs.ErrNotExist) {
 		c.action = create
@@ -101,6 +115,30 @@ func planMergedFile(f file, group *mergeGroup, preview merge.FilePreview) (chang
 		c.data = nil
 	}
 	return c, nil
+}
+
+// pluginsChanged reports whether merged changes the plugin keys of live.
+func (group *mergeGroup) pluginsChanged(live, merged any) (bool, error) {
+	before, err := group.encode(group.pluginValues(live))
+	if err != nil {
+		return false, err
+	}
+	after, err := group.encode(group.pluginValues(merged))
+	if err != nil {
+		return false, err
+	}
+	return !bytes.Equal(before, after), nil
+}
+
+func (group *mergeGroup) pluginValues(value any) map[string]any {
+	object, _ := value.(map[string]any)
+	values := make(map[string]any)
+	for _, key := range group.pluginKeys {
+		if v, ok := object[key]; ok {
+			values[key] = v
+		}
+	}
+	return values
 }
 
 // diffContents encodes the live and merged values at the key paths that the source sets.

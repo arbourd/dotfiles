@@ -57,20 +57,20 @@ const codexConfigPath = ".codex/config.toml"
 
 var mergedFiles = []mergeGroup{
 	{
-		id:      "claude",
-		app:     "Claude Code",
-		preview: merge.PreviewClaude,
-		encode:  merge.EncodeJSON,
+		id:         "claude",
+		preview:    merge.PreviewClaude,
+		encode:     merge.EncodeJSON,
+		pluginKeys: []string{"enabledPlugins", "extraKnownMarketplaces"},
 		files: []file{
 			{"config/agents/claude/settings.jsonc", ".claude/settings.json", 0o600},
 			{"config/agents/claude/config.jsonc", ".claude.json", 0o600},
 		},
 	},
 	{
-		id:      "codex",
-		app:     "Codex",
-		preview: merge.PreviewCodex,
-		encode:  toml.Marshal,
+		id:         "codex",
+		preview:    merge.PreviewCodex,
+		encode:     toml.Marshal,
+		pluginKeys: []string{"marketplaces", "plugins"},
 		files: []file{
 			{"config/agents/codex/config.toml", codexConfigPath, 0o600},
 		},
