@@ -1,42 +1,29 @@
 ---
 name: git-sync
-description: Use when the user asks to sync, update, refresh, or pull all local branches, or to prune merged local branches.
+description: Sync all local Git branches with their remotes or prune merged branches whose upstream is gone. Use when the user asks to update all local branches or prune merged branches.
 ---
 
 # git-sync
 
 ## Run sync
 
-1. Use `--prune` only if the user explicitly asks to prune or delete merged branches.
-2. Run `git sync` with the selected flags in the target repository. From another directory, use `git -C <dir> sync`.
-3. Report updated and deleted branches, actionable warnings, and any error that stops sync.
+Git can overwrite ignored untracked files during a fast-forward.
 
-Sync writes warnings to stdout and errors to stderr. Exit status 0 can include warnings.
-If sync exits 1, report any changes it already made. The first error stops the run.
+1. Select the target repository. Use `git sync` there or `git -C <dir> sync` from another directory.
+2. Add `--prune` only when the user explicitly asks to delete merged branches. Pruning takes effect immediately and has no dry run.
+3. Report updated and deleted branches, relevant warnings, and any error that stopped the run. A successful exit can include warnings. An error can follow changes to earlier branches.
 
 ## Handle warnings and errors
 
-- If sync reports `could not find a remote with a HEAD ref that matches default branch tracking`, inspect each remote's HEAD ref and its default branch's local tracking configuration. If the intended main remote is `origin` and `origin/HEAD` is missing or points to a deleted branch, suggest `git remote set-head origin -a`.
-- If sync reports `multiple remotes are tracked by their default branches`, report the matching remotes and their local branches.
-- If sync warns `could not fetch <remote>`, report the fetch error and list the local branches that track that remote.
-- If sync skips a branch with unpushed commits or diverged history, report the branch and the reason.
-- If a worktree blocks an update, report the branch, worktree, and reason from the warning.
-- Git can overwrite ignored untracked files during a fast-forward. Git blocks overwrites of other untracked files.
+- If a remote fetch fails, report the remote and which branches could not update.
+- If an update is skipped, report the branch and the reason. Include the worktree path when the warning names one.
+- If Git warns about unpushed commits, compare the branch's upstream and push target. For a fork branch that tracks the base repository, suggest tracking its matching fork branch if that branch exists.
+- If the main remote is missing or ambiguous, inspect remote HEADs and local default-branch tracking. If the intended remote is `origin` and its HEAD is missing or stale, suggest `git remote set-head origin -a`.
 
-## Autostash
+## Handle changes and recovery
 
-Use `--autostash` to save and reapply tracked changes in the current worktree.
-Use `--no-autostash` to disable it. Without either flag, sync uses `merge.autoStash`, which defaults to off.
+Use `--autostash` when the user asks to save and reapply tracked changes in the current worktree. Use `--no-autostash` to override configured autostash. If reapplying a stash conflicts, use `git stash list` to identify the retained entry and report it with the branch and worktree.
 
-If Git reports an autostash conflict, the branch stays updated and Git keeps the stash entry.
-Run `git stash list` in the target repository to identify the entry.
-Report the entry, branch, and worktree.
+If the user asks to recover a pruned branch, use the SHA after `was` in the deletion output with `git branch <name> <sha>`.
 
-## Pruning
-
-`--prune` force-deletes branches whose upstream is gone from their tracked remote and whose changes are in the main remote's default branch.
-Deletion takes effect immediately. There is no dry run.
-To restore a branch, use `git branch <name> <sha>` with the `was <sha>` from the deletion output.
-
-If remote selection fails or you need pruning or recovery details, read `git sync --help`.
-For the supported flags, run `git sync -h`.
+For pruning or recovery details, read `man git-sync`.
