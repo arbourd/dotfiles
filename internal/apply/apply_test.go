@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -14,7 +13,6 @@ import (
 	"github.com/arbourd/dotfiles"
 	"github.com/arbourd/dotfiles/internal/env/envtest"
 	"github.com/arbourd/dotfiles/internal/install"
-	"github.com/arbourd/dotfiles/internal/merge"
 	"github.com/arbourd/dotfiles/internal/ui"
 )
 
@@ -114,7 +112,14 @@ func TestDecide(t *testing.T) {
 }
 
 func TestEmbeddedPaths(t *testing.T) {
-	for _, src := range slices.Concat(merge.RepoFiles, install.RepoFiles) {
+	for _, group := range mergedFiles {
+		for _, f := range group.files {
+			if _, err := fs.Stat(dotfiles.FS, f.src); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	for _, src := range install.RepoFiles {
 		if _, err := fs.Stat(dotfiles.FS, src); err != nil {
 			t.Error(err)
 		}
@@ -341,7 +346,7 @@ func TestDiffJSON(t *testing.T) {
 		if err := json.Unmarshal(e.Out.Bytes(), &entries); err != nil {
 			t.Fatal(err)
 		}
-		if want := len(sourceFiles()); len(entries) != want {
+		if want := len(sourceFiles()) + 3; len(entries) != want {
 			t.Errorf("DiffJSON() wrote %d entries, want %d", len(entries), want)
 		}
 		for _, entry := range entries {
@@ -377,7 +382,7 @@ func TestDiffJSON(t *testing.T) {
 	if err := json.Unmarshal(e.Out.Bytes(), &entries); err != nil {
 		t.Fatal(err)
 	}
-	if want := len(sourceFiles()); len(entries) != want {
+	if want := len(sourceFiles()) + 3; len(entries) != want {
 		t.Errorf("DiffJSON() wrote %d entries, want %d", len(entries), want)
 	}
 	byDst := map[string]map[string]string{}

@@ -1,1 +1,27 @@
-{"theme":"dark","allow":["a"],"obj":{"x":1},"added":{"y":[1,2]},"num":2,"empty":"x","same":"s","other":"kept","nul":{"x":1},"keep":["a","b","c"]}
+{
+  "added": {
+    "y": [
+      1,
+      2
+    ]
+  },
+  "allow": [
+    "a"
+  ],
+  "empty": "x",
+  "keep": [
+    "a",
+    "b",
+    "c"
+  ],
+  "nul": {
+    "x": 1
+  },
+  "num": 2,
+  "obj": {
+    "x": 1
+  },
+  "other": "kept",
+  "same": "s",
+  "theme": "dark"
+}

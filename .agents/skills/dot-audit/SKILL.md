@@ -19,16 +19,19 @@ Read the selected reference. Follow its procedure from the checkout root.
 ## Shared rules
 
 - Get approval before editing repository files.
-- Do not change the live machine. Give the user the commands for live changes, such as `dot merge`, `dot install`, or `brew bundle`.
-- Read live values through the comparison script. Review commands, arguments, and URLs for secrets before reporting.
+- Do not change the live machine. Give the user the commands for live changes, such as `dot apply`, `dot install`, or `brew bundle`.
+- Read live values through the comparison script. The Claude and Codex scripts use the read-only `cmd/merge-preview` program. Review commands, arguments, and URLs for secrets before reporting.
 - Keep secrets and machine-specific values out of the repository.
 - If you edit a repository file, run `tests/run`.
 - In the report, skip empty sections.
 
 ## Merge risks
 
-Before recommending a Claude or Codex merge, rerun the comparison if you edited the repository configuration.
-Recommend the merge only if the user accepted the loss for every risk in the latest comparison.
+`dot apply` merges the Claude and Codex configuration together.
+Before you recommend it, run both `scripts/claude.nu` and `scripts/codex.nu`, even if the audit covers one app.
+If you edited the repository configuration, rerun both comparisons.
+Ask the user to preview the full apply plan with `dot diff`.
+Recommend `dot apply` only if the user accepted the loss for every Merge risks line in the latest comparisons for both apps.
 If any risk lacks acceptance, list the open risks as blockers.
 
 ## Finish the report

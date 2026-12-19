@@ -65,7 +65,7 @@ func (p applyPlan) entries(home string) ([]entry, error) {
 				return nil, err
 			}
 		}
-		entries = append(entries, entry{Kind: "copy", Action: c.action.String(), Src: c.src, Dst: c.dst, Diff: diff.String()})
+		entries = append(entries, entry{Kind: c.kind(), Action: c.action.String(), Src: c.src, Dst: c.dst, Diff: diff.String()})
 	}
 	for _, f := range p.stale {
 		var diff strings.Builder
@@ -87,6 +87,8 @@ func writeDiff(w io.Writer, home string, planned applyPlan, options []textdiff.O
 		}
 		if c.action == conflict {
 			fmt.Fprintf(out, "Conflict: %s\n", c.dst)
+		} else if c.merged != nil {
+			fmt.Fprintf(out, "Merge: %s\n", c.dst)
 		}
 		if err := writeChange(out, home, c, options); err != nil {
 			return err
@@ -107,6 +109,9 @@ func writeDiff(w io.Writer, home string, planned applyPlan, options []textdiff.O
 }
 
 func writeChange(w io.Writer, home string, c change, options []textdiff.Option) error {
+	if c.merged != nil {
+		return writeMergedDiff(w, c, options)
+	}
 	if c.action == create {
 		return writeUnified(w, "/dev/null", "b/"+c.dst, "", string(c.data), options)
 	}
@@ -118,6 +123,30 @@ func writeChange(w io.Writer, home string, c change, options []textdiff.Option) 
 		fmt.Fprintf(w, "mode %04o -> %04o\n", mode.Perm(), c.mode)
 	}
 	return writeUnified(w, "a/"+c.dst, "b/"+c.dst, old, string(c.data), options)
+}
+
+func (c change) kind() string {
+	if c.merged != nil {
+		return "merge"
+	}
+	return "copy"
+}
+
+func writeMergedDiff(w io.Writer, c change, options []textdiff.Option) error {
+	m := c.merged
+	old, next, err := m.diffContents()
+	if err != nil {
+		return fmt.Errorf("diff %s: %w", c.dst, err)
+	}
+	if c.action == write {
+		switch {
+		case m.liveMode.Type() == fs.ModeSymlink:
+			fmt.Fprintf(w, "replace symlink with regular file (mode %04o)\n", c.mode)
+		case m.liveMode.IsRegular() && m.liveMode.Perm() != c.mode:
+			fmt.Fprintf(w, "mode %04o -> %04o\n", m.liveMode.Perm(), c.mode)
+		}
+	}
+	return writeUnified(w, "a/"+c.dst, "b/"+c.dst, string(old), string(next), options)
 }
 
 func writeRemoval(w io.Writer, home string, f staleFile, options []textdiff.Option) error {

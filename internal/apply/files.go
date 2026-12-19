@@ -4,6 +4,9 @@ import (
 	"io/fs"
 	"path"
 	"slices"
+
+	"github.com/arbourd/dotfiles/internal/merge"
+	"github.com/pelletier/go-toml/v2"
 )
 
 type file struct {
@@ -48,6 +51,30 @@ var copies = []file{
 	{"config/agents/AGENTS.md", ".gemini/GEMINI.md", 0o644},
 	{"config/agents/AGENTS.md", ".codex/AGENTS.md", 0o644},
 	{"config/agents/AGENTS.md", ".pi/agent/AGENTS.md", 0o644},
+}
+
+const codexConfigPath = ".codex/config.toml"
+
+var mergedFiles = []mergeGroup{
+	{
+		id:      "claude",
+		app:     "Claude Code",
+		preview: merge.PreviewClaude,
+		encode:  merge.EncodeJSON,
+		files: []file{
+			{"config/agents/claude/settings.jsonc", ".claude/settings.json", 0o600},
+			{"config/agents/claude/config.jsonc", ".claude.json", 0o600},
+		},
+	},
+	{
+		id:      "codex",
+		app:     "Codex",
+		preview: merge.PreviewCodex,
+		encode:  toml.Marshal,
+		files: []file{
+			{"config/agents/codex/config.toml", codexConfigPath, 0o600},
+		},
+	},
 }
 
 var skillDirs = []string{".claude/skills", ".agents/skills"}

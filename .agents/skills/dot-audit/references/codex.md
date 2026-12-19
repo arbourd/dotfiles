@@ -10,7 +10,7 @@ Compare `config/agents/codex/config.toml` with `~/.codex/config.toml` and the in
 
 ## Procedure
 
-1. Run the comparison with Nushell and Go from the checkout you want to audit. The script calls the checkout’s `go run ./cmd/dot merge codex --dry-run` and prints three sections.
+1. Run the comparison with Nushell and Go from the checkout you want to audit. The script calls `go run ./cmd/merge-preview codex` from the checkout. It prints three sections.
    - Unapplied: every change the merge would make, as live → merged.
    - Live drift: live keys the repo file lacks, including nested entries.
    - Merge risks: the Unapplied lines that lose live data.
@@ -41,7 +41,7 @@ Compare `config/agents/codex/config.toml` with `~/.codex/config.toml` and the in
 
 5. If the report calls for live changes, give the user these steps:
    1. Delete the live keys marked for removal.
-   2. Apply the [Merge risks rule](../SKILL.md#merge-risks) before recommending `dot merge codex` for Unapplied entries or repository configuration edits.
+   2. Apply the [Merge risks rule](../SKILL.md#merge-risks) before recommending `dot apply` for Unapplied entries or repository configuration edits.
    3. Rerun the comparison.
 
    After the user applies changes, report any remaining Unapplied and Merge risks entries. List requested removals that still appear in Live drift.
@@ -49,7 +49,7 @@ Compare `config/agents/codex/config.toml` with `~/.codex/config.toml` and the in
 ## Merge model
 
 - **Live file:** Codex writes to it too (project trust, notices, model choices). `scripts/codex.nu` hides those keys from Live drift through `LOCAL_KEYS`. Extend that set only for keys that never belong in the repo.
-- **Merge:** `dot merge codex` parses TOML in Go and deep merges it, with the repo winning. The audit uses the read-only preview from the same Go merge code. Tables merge key by key. Arrays and scalars replace wholesale. The merge strips all comments from the live file. There is no null-delete, so removing a key from the repo leaves it live, including entries inside marketplace and plugin tables.
+- **Merge:** `dot apply` parses TOML in Go and deep merges it, with the repo winning. The audit uses the read-only preview from the same Go merge code. Tables merge key by key. Arrays and scalars replace wholesale. The merge strips all comments from the live file. There is no null-delete, so removing a key from the repo leaves it live, including entries inside marketplace and plugin tables.
 
 ## Known limits
 

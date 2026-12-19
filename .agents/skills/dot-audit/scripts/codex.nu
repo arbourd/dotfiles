@@ -1,6 +1,6 @@
 #!/usr/bin/env nu
 
-# Report changes from the checkout’s dot merge codex preview.
+# Report changes from the checkout’s cmd/merge-preview codex preview.
 
 use lib.nu *
 

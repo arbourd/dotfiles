@@ -7,11 +7,11 @@ export def merge-preview [root: string, target: string] {
     let result = try {
         with-env {DOT_DIR: $root} {
             cd $root
-            ^go run ./cmd/dot merge $target --dry-run | complete
+            ^go run ./cmd/merge-preview $target | complete
         }
     } catch {|e| fail $e.msg }
-    # dot's errors can quote unredacted file contents.
-    if $result.exit_code != 0 { fail $"dot merge ($target) --dry-run failed; run it directly for details" }
+    # The preview's errors can quote unredacted file contents.
+    if $result.exit_code != 0 { fail $"merge-preview ($target) failed; run it directly for details" }
     try { $result.stdout | from json } catch {|e| fail $e.msg }
 }
 

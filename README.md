@@ -12,13 +12,16 @@ brew install arbourd/tap/dot
 
 [Homebrew installation guide](https://docs.brew.sh/Installation)
 
-Then copy the dotfiles, install packages, and merge application configuration.
+Apply the dotfiles and install packages.
 
 ```sh
 dot apply
 dot install
-dot merge
 ```
+
+`dot apply` copies dotfiles and merges Claude Code and Codex configuration. Repository values take precedence.
+
+The default install runs its targets in alphabetical order. Run `dot install plugins` to update only the plugin marketplaces.
 
 ## Local development
 
@@ -29,10 +32,12 @@ DOT_DIR="$PWD" go run ./cmd/dot diff
 DOT_DIR="$PWD" go run ./cmd/dot apply
 ```
 
-Run `dot diff --json` for [JSON output](ARCHITECTURE.md#diff-output).
-
-Changes to `config/` require updated file hashes. Run `go generate ./...` and stage `internal/history/hashes.json`.
+Changes to `config/` require updated file hashes. Run `go generate ./...`. Stage `internal/history/hashes.json`.
 
 ## Merge previews
 
-Run `dot merge claude --dry-run` or `dot merge codex --dry-run` to preview changes without writing files or updating marketplaces. The JSON output includes the repository, live, and merged values for each file pair.
+Run `dot diff` before you apply changes. Each changed merge entry has a `Merge:` header and shows changes to keys that the repository sets.
+
+`dot diff` shows which configuration symlinks `dot apply` will replace. Apply writes a regular file with mode `0600` at each of those paths and leaves the symlink targets intact.
+
+Run `dot diff --json` for [JSON output](ARCHITECTURE.md#diff-output).

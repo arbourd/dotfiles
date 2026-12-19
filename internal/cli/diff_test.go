@@ -3,8 +3,10 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,61 +14,122 @@ import (
 	"github.com/arbourd/dotfiles/internal/env/envtest"
 )
 
-func TestDiffJSON(t *testing.T) {
+// repoHome returns a test environment whose DOT_DIR is a copy of the embedded repository.
+func repoHome(t *testing.T) *envtest.Env {
+	t.Helper()
 	e := envtest.New(t)
 	e.DotDir = t.TempDir()
 	if err := os.CopyFS(e.DotDir, dotfiles.FS); err != nil {
 		t.Fatal(err)
 	}
-	if code := Main(context.Background(), e.Env, "", "", []string{"apply"}); code != 0 {
-		t.Fatalf("apply: exit %d: %s", code, e.ErrOut)
-	}
-	if err := os.Remove(filepath.Join(e.Home, ".bashrc")); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chmod(filepath.Join(e.Home, ".zshrc"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(e.Home, ".bash_profile"), []byte("local edit\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	return e
+}
 
+// runMain runs dot with args and returns its standard output. It fails the test on a nonzero exit.
+func runMain(t *testing.T, e *envtest.Env, args ...string) string {
+	t.Helper()
 	e.Out.Reset()
 	e.ErrOut.Reset()
-	if code := Main(context.Background(), e.Env, "", "", []string{"diff", "--json"}); code != 0 {
-		t.Fatalf("diff --json: exit %d: %s", code, e.ErrOut)
+	if code := Main(context.Background(), e.Env, "", "", args); code != 0 {
+		t.Fatalf("%v: exit %d: %s", args, code, e.ErrOut)
 	}
+	return e.Out.String()
+}
+
+func decodeEntries(t *testing.T, raw string) []map[string]string {
+	t.Helper()
+	var entries []map[string]string
+	if err := json.Unmarshal([]byte(raw), &entries); err != nil {
+		t.Fatalf("diff --json: %v:\n%s", err, raw)
+	}
+	return entries
+}
+
+// Copy entries are covered in apply.TestDiffJSON. This test covers the command and merge entries.
+func TestDiffJSON(t *testing.T) {
+	e := repoHome(t)
+	runMain(t, e, "apply")
+	entries := decodeEntries(t, runMain(t, e, "diff", "--json"))
 	if e.ErrOut.Len() != 0 {
 		t.Errorf("diff --json wrote to stderr: %s", e.ErrOut)
 	}
-	var entries []struct{ Kind, Action, Src, Dst, Diff string }
-	if err := json.Unmarshal(e.Out.Bytes(), &entries); err != nil {
-		t.Fatalf("diff --json: %v:\n%s", err, e.Out)
+
+	mergeSources := map[string]string{
+		".claude.json":          "config/agents/claude/config.jsonc",
+		".claude/settings.json": "config/agents/claude/settings.jsonc",
+		".codex/config.toml":    "config/agents/codex/config.toml",
 	}
-	actions := map[string]string{}
 	for _, entry := range entries {
-		if entry.Kind != "copy" || entry.Src == "" {
-			t.Errorf("%s: kind %q, src %q", entry.Dst, entry.Kind, entry.Src)
+		dst := entry["dst"]
+		src, ok := mergeSources[dst]
+		if !ok {
+			continue
 		}
-		actions[entry.Dst] = entry.Action
+		want := map[string]string{"kind": "merge", "action": "keep", "src": src, "dst": dst}
+		if !maps.Equal(entry, want) {
+			t.Errorf("%s: entry %v, want %v", dst, entry, want)
+		}
+		delete(mergeSources, dst)
 	}
-	for dst, want := range map[string]string{".config/git/config": "keep", ".bashrc": "create", ".zshrc": "update", ".bash_profile": "conflict"} {
-		if actions[dst] != want {
-			t.Errorf("%s: action %q, want %q", dst, actions[dst], want)
+	if len(mergeSources) != 0 {
+		t.Errorf("missing merge entries: %v", mergeSources)
+	}
+}
+
+func TestDiffMerged(t *testing.T) {
+	e := repoHome(t)
+	const src = "config/agents/claude/config.jsonc"
+	const dst = ".claude.json"
+	repo := filepath.Join(e.DotDir, src)
+	live := filepath.Join(e.Home, dst)
+	write := func(path, content string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(e.Home, ".bashrc")); err == nil {
-		t.Error("diff --json wrote .bashrc")
+
+	write(repo, `{"a": 1, "nested": {"remove": true}}`)
+	runMain(t, e, "apply")
+	write(live, `{"oauthAccount": "private", "nested": {"remove": true, "private": 42}, "a": 1}`)
+	if out := runMain(t, e, "diff"); out != "No changes.\n" {
+		t.Fatalf("key reorder and live-only keys produced a diff:\n%s", out)
+	}
+
+	write(repo, `{"a": 1, "nested": {"remove": null}}`)
+	const removed = `-    "remove": true`
+	text := runMain(t, e, "diff")
+	for _, want := range []string{"Merge: " + dst, removed, "0 creates, 1 updates, 0 removes, 0 conflicts"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("text diff omitted %q:\n%s", want, text)
+		}
+	}
+	raw := runMain(t, e, "diff", "--json")
+	for _, private := range []string{"oauthAccount", "private"} {
+		if strings.Contains(text, private) || strings.Contains(raw, private) {
+			t.Errorf("diff exposed live-only key %q", private)
+		}
+	}
+
+	entries := decodeEntries(t, raw)
+	i := slices.IndexFunc(entries, func(entry map[string]string) bool { return entry["dst"] == dst })
+	if i < 0 {
+		t.Fatalf("missing merge entry for %s", dst)
+	}
+	entry := entries[i]
+	diff := entry["diff"]
+	delete(entry, "diff")
+	if want := map[string]string{"kind": "merge", "action": "update", "src": src, "dst": dst}; !maps.Equal(entry, want) {
+		t.Errorf("entry %v, want %v", entry, want)
+	}
+	if !strings.Contains(diff, removed) || strings.Contains(diff, "\x1b[") {
+		t.Errorf("diff = %q, want %q and no colors", diff, removed)
 	}
 }
 
 func TestDiffJSONPlanError(t *testing.T) {
 	t.Parallel()
-	e := envtest.New(t)
-	e.DotDir = t.TempDir()
-	if err := os.CopyFS(e.DotDir, dotfiles.FS); err != nil {
-		t.Fatal(err)
-	}
+	e := repoHome(t)
 	src := filepath.Join(e.DotDir, "config", "sh", ".bashrc")
 	if err := os.Remove(src); err != nil {
 		t.Fatal(err)
