@@ -14,19 +14,20 @@ import (
 
 // mergeGroup lists the merged files of one app.
 type mergeGroup struct {
-	id         string
-	preview    func(merge.FilePreview) (merge.FilePreview, error)
-	encode     func(any) ([]byte, error)
-	files      []file
-	pluginKeys []string
+	id      string
+	preview func(merge.FilePreview) (merge.FilePreview, error)
+	encode  func(any) ([]byte, error)
+	files   []file
+	// notice prints once after apply changes any of noticeKeys.
+	noticeKeys []string
+	notice     string
 }
 
 // mergedFile is the merge behind a planned change.
 type mergedFile struct {
 	merge.FilePreview
-	group          *mergeGroup
-	liveMode       fs.FileMode
-	pluginsChanged bool
+	group    *mergeGroup
+	liveMode fs.FileMode
 }
 
 // PreviewMerged returns an app's file previews in configuration order.
@@ -80,7 +81,7 @@ func planMergedFile(f file, group *mergeGroup, preview merge.FilePreview) (chang
 	if err != nil {
 		return change{}, err
 	}
-	pluginsChanged, err := group.pluginsChanged(preview.Live, preview.Merged)
+	notice, err := group.changeNotice(preview.Live, preview.Merged)
 	if err != nil {
 		return change{}, err
 	}
@@ -88,10 +89,10 @@ func planMergedFile(f file, group *mergeGroup, preview merge.FilePreview) (chang
 		file:   f,
 		data:   data,
 		action: write,
+		notice: notice,
 		merged: &mergedFile{
-			FilePreview:    preview,
-			group:          group,
-			pluginsChanged: pluginsChanged,
+			FilePreview: preview,
+			group:       group,
 		},
 	}
 	info, err := os.Lstat(preview.LivePath)
@@ -117,23 +118,26 @@ func planMergedFile(f file, group *mergeGroup, preview merge.FilePreview) (chang
 	return c, nil
 }
 
-// pluginsChanged reports whether merged changes the plugin keys of live.
-func (group *mergeGroup) pluginsChanged(live, merged any) (bool, error) {
-	before, err := group.encode(group.pluginValues(live))
+// changeNotice returns the notice if the merge changes any of its keys.
+func (group *mergeGroup) changeNotice(live, merged any) (string, error) {
+	before, err := group.encode(group.noticeValues(live))
 	if err != nil {
-		return false, err
+		return "", err
 	}
-	after, err := group.encode(group.pluginValues(merged))
+	after, err := group.encode(group.noticeValues(merged))
 	if err != nil {
-		return false, err
+		return "", err
 	}
-	return !bytes.Equal(before, after), nil
+	if bytes.Equal(before, after) {
+		return "", nil
+	}
+	return group.notice, nil
 }
 
-func (group *mergeGroup) pluginValues(value any) map[string]any {
+func (group *mergeGroup) noticeValues(value any) map[string]any {
 	object, _ := value.(map[string]any)
 	values := make(map[string]any)
-	for _, key := range group.pluginKeys {
+	for _, key := range group.noticeKeys {
 		if v, ok := object[key]; ok {
 			values[key] = v
 		}

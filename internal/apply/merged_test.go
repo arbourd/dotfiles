@@ -4,17 +4,20 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
-	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/arbourd/dotfiles"
 	"github.com/arbourd/dotfiles/internal/env/envtest"
 	"github.com/arbourd/dotfiles/internal/ui"
+	"github.com/google/go-cmp/cmp"
 	"github.com/pelletier/go-toml/v2"
 	"github.com/tailscale/hujson"
+	"go.yaml.in/yaml/v3"
 )
 
 func mergeTestHome(t *testing.T) (*envtest.Env, *ui.UI) {
@@ -112,6 +115,69 @@ func TestApplyMergedFiles(t *testing.T) {
 	}
 	if out := e.Out.String(); !strings.Contains(out, "Plugins changed. Run 'dot install plugins'.") {
 		t.Errorf("want a plugin notice, got: %q", out)
+	}
+}
+
+func TestApplySageManifest(t *testing.T) {
+	e, u := mergeTestHome(t)
+	repo := filepath.Join(u.Dir, "config/agents/sage.yaml")
+	live := filepath.Join(e.Home, ".agents/sage.yaml")
+	const skillsNotice = "Skills changed. Run 'sage sync'."
+	putMergeTestFile(t, repo, "schema_version: 1\nskills:\n    - name: a\n      repo: https://github.com/o/r\n      path: a\n      ref: v1\n")
+	if err := Apply(u, false); err != nil {
+		t.Fatal(err)
+	}
+	requireMergeMode(t, live, 0o600)
+	if out := e.Out.String(); strings.Count(out, skillsNotice) != 1 {
+		t.Errorf("want one %q, got:\n%s", skillsNotice, out)
+	}
+
+	// Sage rewrites the file on sync, and the user adds a skill outside the repository.
+	putMergeTestFile(t, live, `schema_version: 1
+last_synced_at: "2026-12-20T00:00:00Z"
+profiles: {dev: {}}
+skills:
+    - name: a
+      repo: https://github.com/o/r
+      path: a
+      ref: v1
+      profiles: [dev]
+    - name: local
+      repo: https://github.com/o/local
+      path: local
+`)
+	before := readMergeTestFile(t, live)
+	e.Out.Reset()
+	if err := Apply(u, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := readMergeTestFile(t, live); got != before {
+		t.Errorf("sync state or a live-only skill rewrote the manifest: %q", got)
+	}
+	if out := e.Out.String(); strings.Contains(out, skillsNotice) {
+		t.Errorf("unchanged skills printed a notice: %q", out)
+	}
+
+	putMergeTestFile(t, repo, strings.Replace(readMergeTestFile(t, repo), "v1", "v2", 1))
+	e.Out.Reset()
+	if err := Apply(u, false); err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		LastSyncedAt string `yaml:"last_synced_at"`
+		Skills       []struct {
+			Name, Ref string
+			Profiles  []string
+		}
+	}
+	if err := yaml.Unmarshal([]byte(readMergeTestFile(t, live)), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.LastSyncedAt == "" || len(got.Skills) != 2 || got.Skills[0].Ref != "v2" || !slices.Equal(got.Skills[0].Profiles, []string{"dev"}) || got.Skills[1].Name != "local" {
+		t.Errorf("merged manifest = %+v", got)
+	}
+	if out := e.Out.String(); !strings.Contains(out, skillsNotice) || strings.Contains(out, "Plugins changed") {
+		t.Errorf("want only the skills notice, got: %q", out)
 	}
 }
 
@@ -308,14 +374,29 @@ func TestMergeRealRepoIntoEmptyHome(t *testing.T) {
 				if err := decoder.Decode(&want); err != nil {
 					t.Fatal(err)
 				}
+				dropNulls(want)
 			case ".toml":
 				if err := toml.Unmarshal(src, &want); err != nil {
 					t.Fatal(err)
 				}
+			case ".yaml":
+				if err := yaml.Unmarshal(src, &want); err != nil {
+					t.Fatal(err)
+				}
 			}
-			if got := preview.Merged; len(want) == 0 || !reflect.DeepEqual(got, want) {
-				t.Errorf("%s: merged %#v, want repo contents %#v", preview.RepoPath, got, want)
+			if diff := cmp.Diff(want, preview.Merged); len(want) == 0 || diff != "" {
+				t.Errorf("%s: merged contents differ (-want +got):\n%s", preview.RepoPath, diff)
 			}
+		}
+	}
+}
+
+// dropNulls removes the null values that the merge treats as deletions.
+func dropNulls(m map[string]any) {
+	maps.DeleteFunc(m, func(_ string, v any) bool { return v == nil })
+	for _, v := range m {
+		if child, ok := v.(map[string]any); ok {
+			dropNulls(child)
 		}
 	}
 }

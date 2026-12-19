@@ -7,6 +7,7 @@ import (
 
 	"github.com/arbourd/dotfiles/internal/merge"
 	"github.com/pelletier/go-toml/v2"
+	"go.yaml.in/yaml/v3"
 )
 
 type file struct {
@@ -60,7 +61,8 @@ var mergedFiles = []mergeGroup{
 		id:         "claude",
 		preview:    merge.PreviewClaude,
 		encode:     merge.EncodeJSON,
-		pluginKeys: []string{"enabledPlugins", "extraKnownMarketplaces"},
+		noticeKeys: []string{"enabledPlugins", "extraKnownMarketplaces"},
+		notice:     pluginsNotice,
 		files: []file{
 			{"config/agents/claude/settings.jsonc", ".claude/settings.json", 0o600},
 			{"config/agents/claude/config.jsonc", ".claude.json", 0o600},
@@ -70,14 +72,29 @@ var mergedFiles = []mergeGroup{
 		id:         "codex",
 		preview:    merge.PreviewCodex,
 		encode:     toml.Marshal,
-		pluginKeys: []string{"marketplaces", "plugins"},
+		noticeKeys: []string{"marketplaces", "plugins"},
+		notice:     pluginsNotice,
 		files: []file{
 			{"config/agents/codex/config.toml", codexConfigPath, 0o600},
 		},
 	},
+	{
+		id:         "sage",
+		preview:    merge.PreviewSage,
+		encode:     yaml.Marshal,
+		noticeKeys: []string{"skills"},
+		notice:     "Skills changed. Run 'sage sync'.",
+		files: []file{
+			{"config/agents/sage.yaml", ".agents/sage.yaml", 0o600},
+		},
+	},
 }
 
-var skillDirs = []string{".claude/skills", ".agents/skills"}
+const pluginsNotice = "Plugins changed. Run 'dot install plugins'."
+
+const sageSkillDir = ".agents/skills"
+
+var skillDirs = []string{".claude/skills", sageSkillDir}
 
 var fishFunctions = []string{
 	"compose.fish",
@@ -88,7 +105,8 @@ var fishFunctions = []string{
 	"tf.fish",
 }
 
-var skillFiles = []string{
+// sageSkills lists retired skills that Sage now installs into ~/.agents/skills.
+var sageSkills = []string{
 	"git-get/SKILL.md",
 	"git-open/SKILL.md",
 	"git-sync/SKILL.md",
@@ -102,11 +120,6 @@ func sourceFiles() []file {
 	files := slices.Clone(copies)
 	for _, name := range fishFunctions {
 		files = append(files, file{functionPrefix + name, path.Join(functionDir, name), 0o644})
-	}
-	for _, rel := range skillFiles {
-		for _, dir := range skillDirs {
-			files = append(files, file{skillPrefix + rel, path.Join(dir, rel), 0o644})
-		}
 	}
 	return files
 }

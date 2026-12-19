@@ -1,0 +1,94 @@
+schema_version: 1
+skills:
+    - name: go
+      repo: https://github.com/spf13/go-skills
+      path: go
+      ref: 383c2f8916313b7f1260a6d15d92a468e4ecc89e
+    - name: git-get
+      repo: https://github.com/arbourd/git-get
+      path: skills/git-get
+      ref: v1.3.0
+    - name: git-open
+      repo: https://github.com/arbourd/git-open
+      path: skills/git-open
+      ref: v1.4.0
+    - name: git-sync
+      repo: https://github.com/arbourd/git-sync
+      path: skills/git-sync
+      ref: v1.3.0
+    - name: git-tmp
+      repo: https://github.com/arbourd/git-tmp
+      path: skills/git-tmp
+      ref: v0.2.0
+    - name: address-the-reviews
+      repo: https://github.com/prettysmartdev/kpsh
+      path: skills/address-the-reviews
+      ref: e243448e9f9ea835938d2cde416f78d14b2413dd
+    - name: finish-it-up
+      repo: https://github.com/prettysmartdev/kpsh
+      path: skills/finish-it-up
+      ref: e243448e9f9ea835938d2cde416f78d14b2413dd
+    - name: fix-this-bug
+      repo: https://github.com/prettysmartdev/kpsh
+      path: skills/fix-this-bug
+      ref: e243448e9f9ea835938d2cde416f78d14b2413dd
+    - name: help-me-review
+      repo: https://github.com/prettysmartdev/kpsh
+      path: skills/help-me-review
+      ref: e243448e9f9ea835938d2cde416f78d14b2413dd
+    - name: help-me-understand
+      repo: https://github.com/prettysmartdev/kpsh
+      path: skills/help-me-understand
+      ref: e243448e9f9ea835938d2cde416f78d14b2413dd
+    - name: hunt-down-slop
+      repo: https://github.com/prettysmartdev/kpsh
+      path: skills/hunt-down-slop
+      ref: e243448e9f9ea835938d2cde416f78d14b2413dd
+    - name: make-design-good
+      repo: https://github.com/prettysmartdev/kpsh
+      path: skills/make-design-good
+      ref: e243448e9f9ea835938d2cde416f78d14b2413dd
+    - name: make-docs-better
+      repo: https://github.com/prettysmartdev/kpsh
+      path: skills/make-docs-better
+      ref: e243448e9f9ea835938d2cde416f78d14b2413dd
+    - name: make-it-secure
+      repo: https://github.com/prettysmartdev/kpsh
+      path: skills/make-it-secure
+      ref: e243448e9f9ea835938d2cde416f78d14b2413dd
+    - name: make-it-simpler
+      repo: https://github.com/prettysmartdev/kpsh
+      path: skills/make-it-simpler
+      ref: e243448e9f9ea835938d2cde416f78d14b2413dd
+    - name: make-pr-green
+      repo: https://github.com/prettysmartdev/kpsh
+      path: skills/make-pr-green
+      ref: e243448e9f9ea835938d2cde416f78d14b2413dd
+    - name: plan-this-out
+      repo: https://github.com/prettysmartdev/kpsh
+      path: skills/plan-this-out
+      ref: e243448e9f9ea835938d2cde416f78d14b2413dd
+    - name: start-it-up
+      repo: https://github.com/prettysmartdev/kpsh
+      path: skills/start-it-up
+      ref: e243448e9f9ea835938d2cde416f78d14b2413dd
+    - name: update-for-reality
+      repo: https://github.com/prettysmartdev/kpsh
+      path: skills/update-for-reality
+      ref: e243448e9f9ea835938d2cde416f78d14b2413dd
+    - name: github-release
+      repo: https://github.com/arbourd/skills
+      path: github-release
+      ref: v0.1.0
+    - name: orchestrate
+      repo: https://github.com/arbourd/skills
+      path: orchestrate
+      ref: v0.1.0
+    - name: tabulate
+      repo: https://github.com/arbourd/skills
+      path: tabulate
+      ref: v0.1.0
+    - name: worktree
+      repo: https://github.com/arbourd/skills
+      path: worktree
+      ref: v0.1.0

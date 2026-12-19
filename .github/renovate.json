@@ -50,17 +50,19 @@
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["scripts/vendor-skills.json"],
+      "description": "Sage skills pinned to a release",
+      "managerFilePatterns": ["config/agents/sage.yaml"],
       "matchStrings": [
-        "\"source\": \"github\\.com/(?<depName>[^/\"]+/[^/\"]+)/[^@\"]+@(?<currentDigest>(?:[0-9a-f]{40}|[0-9a-f]{64}))\",\\s*\"version\": \"(?<currentValue>[^\"]+)\""
+        "repo: https://github\\.com/(?<depName>[\\w.-]+/[\\w.-]+)\\n\\s*path: \\S+\\n\\s*ref: (?<currentValue>v\\S+)"
       ],
       "datasourceTemplate": "github-tags"
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["scripts/vendor-skills.json"],
+      "description": "Sage skills without releases, pinned to a commit",
+      "managerFilePatterns": ["config/agents/sage.yaml"],
       "matchStrings": [
-        "\"source\": \"github\\.com/(?<depName>[^/\"]+/[^/\"]+)/[^@\"]+@(?<currentDigest>(?:[0-9a-f]{40}|[0-9a-f]{64}))\"\\s*\\}"
+        "repo: https://github\\.com/(?<depName>[\\w.-]+/[\\w.-]+)\\n\\s*path: \\S+\\n\\s*ref: (?<currentDigest>(?:[0-9a-f]{40}|[0-9a-f]{64}))\\n"
       ],
       "datasourceTemplate": "git-refs",
       "packageNameTemplate": "https://github.com/{{{depName}}}",
@@ -123,8 +125,8 @@
     },
     {
       "matchManagers": ["custom.regex"],
-      "matchFileNames": ["scripts/vendor-skills.json"],
-      "groupName": "vendored skills",
+      "matchFileNames": ["config/agents/sage.yaml"],
+      "groupName": "agent skills",
       "automerge": false,
       "commitMessagePrefix": "skills:"
     },
@@ -150,12 +152,6 @@
       "matchFileNames": ["config/vim/vimrc", "config/nvim/init.lua"],
       "matchDatasources": ["git-refs"],
       "commitMessagePrefix": "vim:"
-    },
-    {
-      "description": "Update skills by version only, not digest",
-      "matchFileNames": ["scripts/vendor-skills.json"],
-      "matchUpdateTypes": ["digest"],
-      "enabled": false
     }
   ],
   "platformAutomerge": false

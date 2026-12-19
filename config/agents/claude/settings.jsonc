@@ -6,7 +6,8 @@
   "enabledPlugins": {
     "agent-skills@addy-agent-skills": true,
     "claude-md-management@claude-plugins-official": true,
-    "go@go-skills": true,
+    // Delete the old Go plugin setting because Sage now installs the skill.
+    "go@go-skills": null,
     "gopls-lsp@claude-plugins-official": true,
     "i-have-adhd@i-have-adhd": true,
     "mattpocock-skills@mattpocock": true,
@@ -31,14 +32,7 @@
       },
       "autoUpdate": false
     },
-    "go-skills": {
-      "source": {
-        "source": "github",
-        "repo": "spf13/go-skills",
-        "ref": "383c2f8916313b7f1260a6d15d92a468e4ecc89e"
-      },
-      "autoUpdate": false
-    },
+    "go-skills": null,
     "i-have-adhd": {
       "source": {
         "source": "github",

@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/arbourd/dotfiles/internal/history"
@@ -34,6 +35,7 @@ type change struct {
 	data   []byte
 	action action
 	merged *mergedFile // nil for a copied file
+	notice string
 }
 
 type applyPlan struct {
@@ -52,10 +54,10 @@ func Apply(u *ui.UI, force bool) error {
 
 	u.Log("Applying dotfiles")
 	conflicts := 0
-	pluginsChanged := false
+	var notices []string
 	defer func() {
-		if pluginsChanged {
-			u.Status(ui.Warn, "Plugins changed. Run 'dot install plugins'.")
+		for _, notice := range notices {
+			u.Status(ui.Warn, notice)
 		}
 	}()
 	for _, c := range planned.changes {
@@ -70,8 +72,8 @@ func Apply(u *ui.UI, force bool) error {
 				return fmt.Errorf("write %s: %w", dst, err)
 			}
 			u.Status(ui.Updated, dst)
-			if c.merged != nil && c.merged.pluginsChanged {
-				pluginsChanged = true
+			if c.notice != "" && !slices.Contains(notices, c.notice) {
+				notices = append(notices, c.notice)
 			}
 		}
 	}

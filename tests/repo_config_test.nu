@@ -18,15 +18,3 @@ def ".claude/skills links to the repo skills" [] {
     assert equal ($"($DOTFILES)/.claude/skills" | path type) symlink
     assert equal (^readlink $"($DOTFILES)/.claude/skills") ../.agents/skills
 }
-
-@test
-def "vendored skills are pinned and present in skills" [] {
-    let skills = open $"($DOTFILES)/scripts/vendor-skills.json" | get skills
-    # A commit pin is immutable; a branch or tag in its place would drift silently.
-    let unpinned = $skills | values | get source | where not ($it =~ '@(?:[0-9a-f]{40}|[0-9a-f]{64})$')
-    assert equal $unpinned []
-
-    for name in ($skills | columns) {
-        assert ($"($DOTFILES)/config/skills/($name)/SKILL.md" | path exists) $"($name) not vendored"
-    }
-}

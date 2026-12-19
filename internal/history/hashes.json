@@ -16,6 +16,7 @@
     "a1278ba0d3a785d54aa3bb0ccedda78976052199f4c01d5ddd20e1459c7c3ee9"
   ],
   "config/agents/claude/settings.jsonc": [
+    "25f0eab2f0e449126f454d737f3fce6f1f58f0dbd8c07eec576301ba5de975a0",
     "431c72a02d76ce82673f9dba14849d6aaea5116f00c1c1d61a010aa3f0773da9",
     "203524ce75ad36339ea899aee8ecd818a4726506f89c07a55b1f9edab1cc9b01",
     "3f950523718b4bb2bbc46f423f85f7b0fb9485bd311af97d8147a8ec633ea8d7",
@@ -33,6 +34,9 @@
   ],
   "config/agents/personas/.gitkeep": [
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  ],
+  "config/agents/sage.yaml": [
+    "ae21160d710aaa3f7c9eb5dd4b33effddadd437e52220239ceb1f432e09d41e8"
   ],
   "config/agents/skills/git-get/SKILL.md": [
     "7b2c0faadeecc88d1e4029ed9e74da5d9efa3ef740b82332f9b22d46b263bff8"
@@ -68,6 +72,7 @@
     "529b03f54c58c0f04e359fe6865be20b5aad676199a7184c6170014252bbb4cd"
   ],
   "config/homebrew/Brewfile": [
+    "5daedc06c620d12fc2fca03ac3f30d80a9cb9b1f2f170716f67ebb1ff511d5dc",
     "d2953d937a11c1c6d607779b87a0f6551b0bebde1b15b6d22861e5f02243d5c8",
     "d9ea6ca5c2728a3cec09546c0412fc623a2ef9811c8913497a1a3f0e2ad54986",
     "9e1df979d70120908965cec51c05310244317f69deb50ae9feba3e36fdfaf370",

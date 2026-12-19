@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/arbourd/dotfiles/internal/history"
@@ -29,6 +30,10 @@ func findStale(home string, targets map[string]bool) []staleFile {
 			continue
 		}
 		for _, dir := range dirs {
+			// Sage owns these paths, which can still match the shipped hashes.
+			if dir == sageSkillDir && slices.Contains(sageSkills, rel) {
+				continue
+			}
 			homeRel := filepath.Join(dir, rel)
 			dst := filepath.Join(home, homeRel)
 			if targets[strings.ToLower(homeRel)] ||

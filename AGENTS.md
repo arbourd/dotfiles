@@ -29,7 +29,7 @@ Install pins live in `internal/install/pins.go`, which Renovate updates. Keep ea
 
 For configuration files that apps rewrite, register them as [merged files](ARCHITECTURE.md#merged-files) in `internal/apply/files.go`.
 
-Put runtime files under `config/`. Add each new skill file and fish function to its list in `internal/apply/files.go`.
+Put runtime files under `config/`. Add each new fish function to `fishFunctions` in `internal/apply/files.go`.
 
 Keep `config/sh/fish_plugins` to one plugin per line. Omit comments and blank lines. Fisher drops them when it rewrites the file, so apply reports a conflict on each run.
 
@@ -48,9 +48,11 @@ Put global instructions in `config/agents/AGENTS.md` and project instructions in
 
 Keep skills for work on this repository in `.agents/skills`. The checked-in `.claude/skills` points there. The global gitignore excludes `.claude`, so Git needs a force-add for that entry.
 
+For configuration or skill drift audits, read [dot-audit](.agents/skills/dot-audit/SKILL.md).
+
 ### Agent configuration
 
-For Claude or Codex configuration changes, preview the merge with `dot diff`. For a full configuration audit, use the [dot-audit skill](.agents/skills/dot-audit/SKILL.md).
+For Claude or Codex configuration changes, preview the merge with `dot diff`.
 
 For Claude configuration, record only chosen values and note each default. Keep Claude hooks local because repository hook arrays replace live arrays for the same event.
 
@@ -58,13 +60,13 @@ Put Claude global keys such as `copyOnSelect` in `config.jsonc`, because Claude 
 
 Pin plugin marketplaces with `ref`. For Renovate matching, keep `"repo"` before `"ref"` in JSON. In TOML, keep `source = "https://github.com/<owner>/<repo>.git"` before `ref`, including the `.git` suffix.
 
-### Vendored skills
+### Agent skills
 
-Change vendored skills upstream or through their pins in `scripts/vendor-skills.json`. `scripts/vendor-skills` overwrites `config/skills/*` from each pinned `source` (`github.com/<owner>/<repo>/<path>@<commit>`).
+Pin installed agent skills in `config/agents/sage.yaml` to a tag or commit. After `dot apply` changes the live manifest, the user runs `sage sync`.
 
-A skill in `config/skills/` without a `vendor-skills.json` entry is local. Edit it in place.
+To retire a skill, remove it from `config/agents/sage.yaml`. Then the user runs `sage skills remove NAME` on each machine.
 
-Keep manual review for Renovate's grouped `vendored skills` PR. If the PR adds or removes a skill file, update `skillFiles` in `internal/apply/files.go`. Preserve the `.github/workflows/generate.yml` guard: commit regenerated files only on PRs that Renovate opens.
+When migrating a skill from `dot` to Sage, add its `NAME/SKILL.md` path to `sageSkills` in `internal/apply/files.go` so stale cleanup keeps the Sage copy.
 
 ## Shell
 

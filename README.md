@@ -19,9 +19,11 @@ dot apply
 dot install
 ```
 
-`dot apply` copies dotfiles and merges Claude Code and Codex configuration. Repository values take precedence.
+`dot apply` copies dotfiles and merges Claude Code, Codex, and Sage configuration. Repository values take precedence.
 
 The default install runs its targets in alphabetical order. Run `dot install plugins` to update only the plugin marketplaces.
+
+`dot apply` merges the pinned agent skills in `config/agents/sage.yaml` into `~/.agents/sage.yaml`. Skills you added with `sage skills add` stay. If the skills change, run `sage sync` to install them.
 
 ## Local development
 

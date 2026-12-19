@@ -3,9 +3,11 @@ module github.com/arbourd/dotfiles
 go 1.27.5
 
 require (
+	github.com/google/go-cmp v0.7.0
 	github.com/pelletier/go-toml/v2 v2.4.3
 	github.com/spf13/cobra v1.10.2
 	github.com/tailscale/hujson v0.0.0-20261128205455-cb690bbf4833
+	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/term v0.49.0
 	znkr.io/diff v1.1.4
 )
