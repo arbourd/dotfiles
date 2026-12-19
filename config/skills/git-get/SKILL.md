@@ -1,30 +1,24 @@
 ---
 name: git-get
-description: Clone git repositories with `git get` instead of `git clone`, so they land at a predictable path under GETPATH (default ~/src). Use whenever the user asks to clone a repo by URL or `host/owner/repo` and gives no destination path, even if they say "git clone".
+description: Clone a Git repository from a URL or host/owner/repo into the standard clone root when the user gives no destination. Use even if the user says git clone.
 ---
 
 # git-get
 
-`git get` clones to `$GETPATH/<host>/<owner>/<repo>` (default `GETPATH=~/src`), so every repo has one predictable location, e.g. `github.com/owner/repo` → `~/src/github.com/owner/repo`. Use it in place of `git clone` so repos don't end up scattered in the current directory.
+## Clone
+
+1. Use the URL or `host/owner/repo`. If the host is missing, ask which host to use. If the user names a destination or needs clone options such as `--depth`, use `git clone`.
+2. Run `git get -- "<repo>"` and check the exit status before using the result. The local path is the only stdout output. Progress and verbose output go to stderr.
+3. Report the path or use it for the next task. If the repository already exists, `git get` prints its path without fetching or updating it.
 
 ```sh
-git get github.com/owner/repo
-git get https://github.com/owner/repo.git
-git get git@github.com:owner/repo.git
+dir=$(git get -- "github.com/owner/repo") && cd "$dir"
 ```
 
-The host is required: `owner/repo` alone is read as host `owner` and fails. A bare `host/owner/repo` is cloned over HTTPS unless a git `url.<base>.insteadOf` rule rewrites it (e.g. to SSH); for a private repo, pass the `git@host:owner/repo` form.
+A host and path without a scheme use HTTPS unless Git rewrites the URL. Use `git@host:owner/repo` when the user needs SSH.
 
-stdout is only the resulting path (progress and `-v/--verbose` git output go to stderr). Capture it and check the exit status before using it, since a failed clone prints nothing and `cd ""` succeeds in zsh and sh:
+## Handle errors
 
-```sh
-dir=$(git get -- "<repo>") && cd "$dir"
-```
+Report clone errors. Leave existing destination files and Git configuration in place.
 
-If the repo is already cloned, it prints the existing path without cloning, fetching, or pulling; to update it, run `git pull` there.
-
-It takes one repository per call, and options may come anywhere before `--`. `-h`/`--help` and `--version` print and exit 0 (use `git get -h`; git intercepts `git get --help`). A lone `-v` also prints the version, but with a repository it means `--verbose`. Change the root with `$GETPATH` or `git config --global get.path ~/dev` (the env var wins).
-
-`git get` has no `git clone` options (`--depth`, `-b`, `--recurse-submodules`). Use `git clone` for those, or when the user names a destination. If `git get` isn't installed, clone to the same layout yourself: `git clone <url> <root>/<host>/<owner>/<repo>`, where `<root>` is `$GETPATH`, else `git config get.path`, else `~/src` (expand `~` yourself), and `<repo>` has no `.git` suffix.
-
-On an error such as `<dir> exists but <dir>/.git does not` or `GETPATH is not an absolute path`, report it. Don't delete the directory or change git config to work around it.
+If `git get` is unavailable, resolve the clone root from `GETPATH`, then `git config --global --get get.path`, then `~/src`. Expand `~` and use the `<root>/<host>/<path>` layout with the trailing `.git` removed. Run `git clone -- "<url>" "<destination>"`.
