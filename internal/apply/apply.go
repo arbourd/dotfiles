@@ -1,4 +1,4 @@
-// Package apply copies dotfiles into the home directory.
+// Package apply writes dotfiles into the home directory.
 package apply
 
 import (
@@ -33,6 +33,7 @@ type change struct {
 	file
 	data   []byte
 	action action
+	merged *mergedFile // nil for a copied file
 }
 
 type applyPlan struct {
@@ -51,6 +52,15 @@ func Apply(u *ui.UI, force bool) error {
 
 	u.Log("Applying dotfiles")
 	conflicts := 0
+	restart := make(map[*mergeGroup]bool)
+	defer func() {
+		for i := range mergedFiles {
+			group := &mergedFiles[i]
+			if restart[group] {
+				u.Status(ui.Warn, "If plugins changed, restart "+group.app+".")
+			}
+		}
+	}()
 	for _, c := range planned.changes {
 		dst := filepath.Join(home, c.dst)
 		switch c.action {
@@ -63,6 +73,9 @@ func Apply(u *ui.UI, force bool) error {
 				return fmt.Errorf("write %s: %w", dst, err)
 			}
 			u.Status(ui.Updated, dst)
+			if c.merged != nil {
+				restart[c.merged.group] = true
+			}
 		}
 	}
 
@@ -124,6 +137,11 @@ func plan(dir, home string, force bool) (applyPlan, error) {
 		}
 		changes = append(changes, change{file: f, data: data, action: a})
 	}
+	merged, err := planMerged(dir, home)
+	if err != nil {
+		return applyPlan{}, err
+	}
+	changes = append(changes, merged...)
 	stale := findStale(home, targets(changes))
 	return applyPlan{changes: changes, stale: stale}, nil
 }

@@ -41,7 +41,7 @@ def "dot-audit claude hides malformed JSONC details and prints no partial report
     _compare_setup $c '{}' '{}' '{"env":{"MY_API_KEY":"sk-leak\q"}}'
     let r = _compare $c
     assert equal $r.status 1 $r.output
-    assert equal $r.output "audit: dot merge claude --dry-run failed; run it directly for details"
+    assert equal $r.output "audit: merge-preview claude failed; run it directly for details"
 }
 
 # Use the same fixture as the Go merge test.

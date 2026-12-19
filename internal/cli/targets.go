@@ -7,40 +7,34 @@ import (
 	"strings"
 
 	"github.com/arbourd/dotfiles/internal/install"
-	"github.com/arbourd/dotfiles/internal/merge"
 	"github.com/arbourd/dotfiles/internal/ui"
 )
 
-// Step is the work performed by an install or merge target.
+// Step is the work performed by an install target.
 type Step func(ctx context.Context, u *ui.UI) error
 
-// Target is a named install or merge step.
+// Target is a named install step.
 type Target struct {
-	Name    string
-	Desc    string
-	Run     Step
-	Preview func(*ui.UI) ([]merge.FilePreview, error)
+	Name string
+	Desc string
+	Run  Step
 }
 
 // Targets lists a command's targets in their default run order.
 type Targets struct {
 	Install []Target
-	Merge   []Target
 }
 
-// DefaultTargets returns the real install and merge steps.
+// DefaultTargets returns the real install steps.
 func DefaultTargets() Targets {
 	return Targets{
 		Install: []Target{
-			{"brew", "installs homebrew packages", install.Brew, nil},
-			{"defaults", "installs macos defaults", install.Defaults, nil},
-			{"rex", "installs Rex.app preferences from config/rex/defaults.sh", install.Rex, nil},
-			{"fisher", "installs fisher packages", install.Fisher, nil},
-			{"vim", "installs vim and neovim plugins (neovim when installed)", install.Vim, nil},
-		},
-		Merge: []Target{
-			{"claude", "merges config/agents/claude/settings.jsonc into ~/.claude/settings.json and config.jsonc into ~/.claude.json, then updates marketplaces", merge.Claude, merge.PreviewClaude},
-			{"codex", "merges config/agents/codex/config.toml into ~/.codex/config.toml", merge.Codex, merge.PreviewCodex},
+			{"brew", "installs homebrew packages", install.Brew},
+			{"defaults", "installs macos defaults", install.Defaults},
+			{"fisher", "installs fisher packages", install.Fisher},
+			{"plugins", "updates Claude Code and Codex plugin marketplaces", install.Plugins},
+			{"rex", "installs Rex.app preferences from config/rex/defaults.sh", install.Rex},
+			{"vim", "installs vim and neovim plugins (neovim when installed)", install.Vim},
 		},
 	}
 }

@@ -10,7 +10,7 @@ Compare `config/agents/claude/settings.jsonc` with `~/.claude/settings.json` and
 
 ## Procedure
 
-1. Run the comparison with Nushell and Go from the checkout you want to audit. The script calls the checkout’s `go run ./cmd/dot merge claude --dry-run` and prints these sections for each file pair.
+1. Run the comparison with Nushell and Go from the checkout you want to audit. The script calls `go run ./cmd/merge-preview claude` from the checkout. It prints these sections for each file pair.
    - Unapplied: every change the merge would make, as live → merged.
    - Live drift: live keys the repo file lacks.
    - Merge risks: the Unapplied lines that lose live data.
@@ -43,7 +43,7 @@ Compare `config/agents/claude/settings.jsonc` with `~/.claude/settings.json` and
 
    If the fetch truncates the page, read it in chunks.
 
-5. Follow the [Merge risks rule](../SKILL.md#merge-risks) before you recommend `dot merge claude`.
+5. Follow the [Merge risks rule](../SKILL.md#merge-risks) before you recommend `dot apply`.
    Recommend it for Unapplied entries or repository configuration edits only when the rule permits it.
    After the user applies changes, rerun the comparison.
    Report any remaining Unapplied or Merge risks entries in either block.
@@ -52,7 +52,7 @@ Compare `config/agents/claude/settings.jsonc` with `~/.claude/settings.json` and
 ## Merge model
 
 - **Live files:** Claude Code writes to them too (`/config`, `/model`, `/plugin`), and other tools install `hooks` in `settings.json`. `~/.claude.json` is mostly app state (history, counters, per-project data), which `scripts/claude.nu` hides from Live drift.
-- **Merge:** `dot merge claude` parses JSONC and applies JSON Merge Patch (RFC 7396), with the repo winning. The audit uses the read-only preview from the same Go merge code. Objects merge key by key. Arrays and scalars replace wholesale. A `null` in the repo deletes the live key, but removing a key from the repo leaves it live.
+- **Merge:** `dot apply` parses JSONC and applies JSON Merge Patch (RFC 7396), with the repo winning. The audit uses the read-only preview from the same Go merge code. Objects merge key by key. Arrays and scalars replace wholesale. A `null` in the repo deletes the live key, but removing a key from the repo leaves it live.
 - **Why `hooks` never goes in `settings.jsonc`:** the merge would replace the live array and wipe hooks installed by other tools. A test in `tests/repo_config_test.nu` enforces this.
 
 ## Known limits

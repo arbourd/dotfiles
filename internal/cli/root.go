@@ -5,14 +5,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"slices"
 
 	"github.com/spf13/cobra"
 
 	"github.com/arbourd/dotfiles/internal/apply"
 	"github.com/arbourd/dotfiles/internal/env"
-	"github.com/arbourd/dotfiles/internal/merge"
 	"github.com/arbourd/dotfiles/internal/source"
 	"github.com/arbourd/dotfiles/internal/ui"
 )
@@ -126,7 +124,6 @@ func (a *app) root() *cobra.Command {
 		a.applyCommand(),
 		a.diffCommand(),
 		a.targetCommand("install", "installs all packages, or just the targets given", a.targets.Install),
-		a.targetCommand("merge", "merges settings into claude and codex, or just the targets given", a.targets.Merge),
 		&cobra.Command{
 			Use:   "update",
 			Short: "shows how to upgrade dot",
@@ -193,30 +190,12 @@ func noArgs(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// targetCommand builds install or merge, running named targets in order or all targets by default.
-// Targets with a Preview add --dry-run, which prints their merges as JSON instead of running them.
 func (a *app) targetCommand(name, short string, ts []Target) *cobra.Command {
-	var dryRun bool
 	cmd := &cobra.Command{
 		Use:         name + " [TARGET]...",
 		Short:       short,
 		Long:        short + "\n\n" + targetHelp(ts),
 		Annotations: map[string]string{"targets": targetHelp(ts)},
-		Args: func(_ *cobra.Command, args []string) error {
-			selected, err := selectTargets(name, ts, args)
-			if err != nil || !dryRun {
-				return err
-			}
-			if len(args) == 0 {
-				return usageErrorf("%s --dry-run requires a target", name)
-			}
-			for _, t := range selected {
-				if t.Preview == nil {
-					return usageErrorf("%s target %q does not support --dry-run", name, t.Name)
-				}
-			}
-			return nil
-		},
 		ValidArgsFunction: func(_ *cobra.Command, args []string, _ string) ([]cobra.Completion, cobra.ShellCompDirective) {
 			var out []cobra.Completion
 			for _, t := range ts {
@@ -227,14 +206,11 @@ func (a *app) targetCommand(name, short string, ts []Target) *cobra.Command {
 			return out, cobra.ShellCompDirectiveNoFileComp
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			selected, _ := selectTargets(name, ts, args)
+			selected, err := selectTargets(name, ts, args)
+			if err != nil {
+				return err
+			}
 			return a.withSource(func(u *ui.UI) error {
-				if dryRun {
-					return preview(a.env.Stdout, u, selected)
-				}
-				if len(args) == 0 && name == "merge" {
-					u.Log("Merging settings")
-				}
 				for _, t := range selected {
 					if err := t.Run(cmd.Context(), u); err != nil {
 						return err
@@ -244,21 +220,5 @@ func (a *app) targetCommand(name, short string, ts []Target) *cobra.Command {
 			})
 		},
 	}
-	if slices.ContainsFunc(ts, func(t Target) bool { return t.Preview != nil }) {
-		cmd.Flags().BoolVar(&dryRun, "dry-run", false, "prints the merge inputs and results as JSON without writing")
-	}
 	return cmd
-}
-
-// preview writes the merge previews of ts to w as one JSON array.
-func preview(w io.Writer, u *ui.UI, ts []Target) error {
-	var files []merge.FilePreview
-	for _, t := range ts {
-		f, err := t.Preview(u)
-		if err != nil {
-			return err
-		}
-		files = append(files, f...)
-	}
-	return merge.WritePreview(w, files)
 }

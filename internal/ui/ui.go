@@ -18,7 +18,6 @@ import (
 type Kind string
 
 const (
-	Merged   Kind = "merged"
 	Updated  Kind = "updated"
 	OK       Kind = "ok"
 	Removed  Kind = "removed"
@@ -78,7 +77,7 @@ func (u *UI) Status(kind Kind, detail string) {
 
 	marker, color := "•", 244
 	switch kind {
-	case Merged, Updated, OK:
+	case Updated, OK:
 		marker, color = "✓", 108
 	case Removed:
 		marker, color = "–", 67

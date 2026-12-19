@@ -37,7 +37,6 @@ func TestStatusColor(t *testing.T) {
 		marker string
 		color  string
 	}{
-		{Merged, "✓", "108"},
 		{Removed, "–", "67"},
 		{Skipped, "!", "179"},
 		{Conflict, "✗", "167"},

@@ -66,3 +66,12 @@ func marshal(v any, indent string) ([]byte, error) {
 	}
 	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
 }
+
+// EncodeJSON encodes merged JSON values with two-space indentation and a final newline.
+func EncodeJSON(v any) ([]byte, error) {
+	out, err := marshal(v, "  ")
+	if err != nil {
+		return nil, err
+	}
+	return append(out, '\n'), nil
+}

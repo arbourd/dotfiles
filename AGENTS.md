@@ -1,7 +1,5 @@
 # AGENTS.md
 
-This repository automates a macOS environment. For a configuration file that an app rewrites, add a `dot merge` target. For app preferences that `defaults write` sets, add a `dot install` target.
-
 ## Commits
 
 Before pushing, make sure that `git config --local --get core.hooksPath` returns `.githooks`.
@@ -12,7 +10,8 @@ Start each commit subject with `<scope>: `, using the directory, app, or compone
 
 When testing local changes, use the Go binary built from `cmd/dot` with `DOT_DIR` set to your checkout. Keep `dot` compatible with macOS.
 
-When changing the source, history, apply rules, or diff output, read [ARCHITECTURE.md](ARCHITECTURE.md).
+For source or history changes, read [Source and history](ARCHITECTURE.md#source-and-history).
+For apply or diff changes, read [Apply and diff](ARCHITECTURE.md#apply-and-diff).
 
 Dotfile changes ship in the release binary. GoReleaser builds releases from `v*` tags through the `release` job in `.github/workflows/ci.yml`. Agents never push tags or publish releases.
 
@@ -20,13 +19,15 @@ Dotfile changes ship in the release binary. GoReleaser builds releases from `v*`
 
 For command behavior, read the Cobra definitions in `internal/cli`. For target behavior, read [the target table](internal/cli/targets.go).
 
-When testing a Claude or Codex merge, use `dot merge claude --dry-run` or `dot merge codex --dry-run` to preview the result.
+For app preferences that `defaults write` sets, add a `dot install` target.
 
-When adding or changing a target, update `internal/cli/targets.go` and its implementation in `internal/install` or `internal/merge`. Wrap external install commands with `ui.SpinCmd` or `ui.Spin`. Use `-v` to see their full output.
+When adding or changing an install target, update `internal/cli/targets.go` and its implementation in `internal/install`. Wrap external install commands with `ui.SpinCmd` or `ui.Spin`. Use `-v` to see their full output.
 
 Install pins live in `internal/install/pins.go`, which Renovate updates. Keep each `// renovate:` comment directly above its version const, with the commit const on the next line.
 
 ### Dotfiles
+
+For configuration files that apps rewrite, register them as [merged files](ARCHITECTURE.md#merged-files) in `internal/apply/files.go`.
 
 Put runtime files under `config/`. Add each new skill file and fish function to its list in `internal/apply/files.go`.
 
@@ -44,11 +45,11 @@ Keep skills for work on this repository in `.agents/skills`. The checked-in `.cl
 
 ### Agent configuration
 
-For Claude configuration, record only chosen values and note each default. Keep hooks local: merge replaces arrays, so a repository `hooks` key replaces installed hooks for each named event.
+For Claude or Codex configuration changes, preview the merge with `dot diff`. For a full configuration audit, use the [dot-audit skill](.agents/skills/dot-audit/SKILL.md).
+
+For Claude configuration, record only chosen values and note each default. Keep Claude hooks local because repository hook arrays replace live arrays for the same event.
 
 Put Claude global keys such as `copyOnSelect` in `config.jsonc`, because Claude reads them only from `~/.claude.json`.
-
-Codex configuration is merged in Go, with repository values taking precedence. Codex writes machine paths and trust hashes into the live file.
 
 Pin plugin marketplaces with `ref`. For Renovate matching, keep `"repo"` before `"ref"` in JSON. In TOML, keep `source = "https://github.com/<owner>/<repo>.git"` before `ref`, including the `.git` suffix.
 

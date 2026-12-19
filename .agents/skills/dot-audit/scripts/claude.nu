@@ -1,6 +1,6 @@
 #!/usr/bin/env nu
 
-# Report changes from the checkout’s dot merge claude preview.
+# Report changes from the checkout’s cmd/merge-preview claude preview.
 
 const SCRIPTS = path self | path dirname
 use lib.nu *
