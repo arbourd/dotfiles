@@ -1,8 +1,8 @@
 {
   "skills": {
     "git-get": {
-      "source": "github.com/arbourd/git-get/skills/git-get/SKILL.md@bb7a08e2983fc0b4b4e0223fd0dc7297f812e4e5",
-      "version": "v1.2.1"
+      "source": "github.com/arbourd/git-get/skills/git-get/SKILL.md@660f1a38e49865ae704d1943b906e5e55cb580a3",
+      "version": "v1.2.2"
     },
     "git-open": {
       "source": "github.com/arbourd/git-open/skills/git-open/SKILL.md@fa99682f70fb5f18e625c3ec0cf3bb6949e22db0",
