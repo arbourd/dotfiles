@@ -68,12 +68,9 @@ func TestApplyMergedFiles(t *testing.T) {
 	for _, dst := range []string{".claude/settings.json", ".claude.json", codexConfigPath} {
 		requireMergeMode(t, filepath.Join(e.Home, dst), 0o600)
 	}
-	for _, app := range []string{"Claude Code", "Codex"} {
-		notice := "If plugins changed, restart " + app + "."
-		out := e.Out.String()
-		if strings.Count(out, notice) != 1 || strings.Index(out, notice) < strings.LastIndex(out, "updated ") {
-			t.Errorf("want one %q after all writes, got:\n%s", notice, out)
-		}
+	const notice = "Plugins changed. Run 'dot install plugins'."
+	if out := e.Out.String(); strings.Count(out, "Plugins changed") != 1 || strings.Index(out, notice) < strings.LastIndex(out, "updated ") {
+		t.Errorf("want one %q after all writes, got:\n%s", notice, out)
 	}
 
 	const reordered = `{"b":2,"a":1}`
@@ -87,7 +84,7 @@ func TestApplyMergedFiles(t *testing.T) {
 	if got := readMergeTestFile(t, live); got != reordered {
 		t.Errorf("key reorder rewrote the file: %q", got)
 	}
-	if out := e.Out.String(); strings.Contains(out, "restart") || strings.Contains(out, "updated ") {
+	if out := e.Out.String(); strings.Contains(out, "Plugins changed") || strings.Contains(out, "updated ") {
 		t.Errorf("equal files produced write output: %q", out)
 	}
 
@@ -100,12 +97,25 @@ func TestApplyMergedFiles(t *testing.T) {
 	if got, want := readMergeTestFile(t, live), "{\n  \"a\": 3,\n  \"b\": 2,\n  \"local\": true\n}\n"; got != want {
 		t.Errorf("merged file = %q, want %q", got, want)
 	}
-	if out := e.Out.String(); !strings.Contains(out, "If plugins changed, restart Claude Code.") || strings.Contains(out, "restart Codex") {
-		t.Errorf("unexpected restart notices: %q", out)
+	if out := e.Out.String(); !strings.Contains(out, "updated ") || strings.Contains(out, "Plugins changed") {
+		t.Errorf("want an update without a plugin notice, got: %q", out)
+	}
+
+	settings := filepath.Join(e.Home, ".claude/settings.json")
+	putMergeTestFile(t, settings, `{"enabledPlugins":{"old@m":true}}`)
+	if err := os.Chmod(settings, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	e.Out.Reset()
+	if err := Apply(u, false); err != nil {
+		t.Fatal(err)
+	}
+	if out := e.Out.String(); !strings.Contains(out, "Plugins changed. Run 'dot install plugins'.") {
+		t.Errorf("want a plugin notice, got: %q", out)
 	}
 }
 
-func TestApplyRestartNoticesAfterTouchFailure(t *testing.T) {
+func TestApplyPluginNoticeAfterTouchFailure(t *testing.T) {
 	e, u := mergeTestHome(t)
 	if err := os.MkdirAll(filepath.Join(e.Home, ".config/fish/private.fish"), 0o755); err != nil {
 		t.Fatal(err)
@@ -113,11 +123,9 @@ func TestApplyRestartNoticesAfterTouchFailure(t *testing.T) {
 	if err := Apply(u, false); err == nil {
 		t.Fatal("Apply accepted a directory in place of a private file")
 	}
-	for _, app := range []string{"Claude Code", "Codex"} {
-		notice := "If plugins changed, restart " + app + "."
-		if got := e.Out.String(); strings.Count(got, notice) != 1 {
-			t.Errorf("want one %q after touch failure, got: %q", notice, got)
-		}
+	const notice = "Plugins changed. Run 'dot install plugins'."
+	if got := e.Out.String(); strings.Count(got, notice) != 1 {
+		t.Errorf("want one %q after touch failure, got: %q", notice, got)
 	}
 }
 

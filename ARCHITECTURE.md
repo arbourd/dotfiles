@@ -32,7 +32,7 @@ Apply compares encoded values, so key order alone does not cause a write. The pl
 
 If the destination file is a symlink, apply reads the live values through that link. It replaces the link with a regular file of mode `0600` even when the values match. The target file stays intact. Apply follows symlinks in parent directories.
 
-A parse error in a merge stops apply before any writes. Apply prints one restart notice for each app whose configuration it writes.
+A parse error in a merge stops apply before any writes. If apply changes plugin or marketplace keys, it prints one notice to run `dot install plugins`.
 
 ### Diff output
 

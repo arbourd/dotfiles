@@ -52,13 +52,10 @@ func Apply(u *ui.UI, force bool) error {
 
 	u.Log("Applying dotfiles")
 	conflicts := 0
-	restart := make(map[*mergeGroup]bool)
+	pluginsChanged := false
 	defer func() {
-		for i := range mergedFiles {
-			group := &mergedFiles[i]
-			if restart[group] {
-				u.Status(ui.Warn, "If plugins changed, restart "+group.app+".")
-			}
+		if pluginsChanged {
+			u.Status(ui.Warn, "Plugins changed. Run 'dot install plugins'.")
 		}
 	}()
 	for _, c := range planned.changes {
@@ -73,8 +70,8 @@ func Apply(u *ui.UI, force bool) error {
 				return fmt.Errorf("write %s: %w", dst, err)
 			}
 			u.Status(ui.Updated, dst)
-			if c.merged != nil {
-				restart[c.merged.group] = true
+			if c.merged != nil && c.merged.pluginsChanged {
+				pluginsChanged = true
 			}
 		}
 	}
