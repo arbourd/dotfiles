@@ -36,6 +36,7 @@
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "config/agents/sage.yaml": [
+    "36d0a7ab042bfff08b61a03aa92f3e70112994b348e14294cbe4abc7386f2e3c",
     "ae21160d710aaa3f7c9eb5dd4b33effddadd437e52220239ceb1f432e09d41e8"
   ],
   "config/agents/skills/git-get/SKILL.md": [
