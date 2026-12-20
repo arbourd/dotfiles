@@ -1,7 +1,7 @@
 ---
 name: dot-audit
-description: Audit a target for drift between this repo and the live machine. Targets are claude, codex, rex, and homebrew.
-argument-hint: <claude|codex|rex|homebrew>
+description: Audit drift between this repository and the live machine.
+argument-hint: <claude|codex|homebrew|rex|skills>
 disable-model-invocation: true
 ---
 
@@ -15,11 +15,12 @@ Read the selected reference. Follow its procedure from the checkout root.
 - [`codex`](references/codex.md)
 - [`rex`](references/rex.md)
 - [`homebrew`](references/homebrew.md)
+- [`skills`](references/skills.md)
 
 ## Shared rules
 
 - Get approval before editing repository files.
-- Do not change the live machine. Give the user the commands for live changes, such as `dot apply`, `dot install`, or `brew bundle`.
+- Do not change the live machine. Give the user the commands for recommended live changes.
 - Read live values through the comparison script. The Claude and Codex scripts use the read-only `cmd/merge-preview` program. Review commands, arguments, and URLs for secrets before reporting.
 - Keep secrets and machine-specific values out of the repository.
 - If you edit a repository file, run `tests/run`.
@@ -27,11 +28,12 @@ Read the selected reference. Follow its procedure from the checkout root.
 
 ## Merge risks
 
-`dot apply` merges the Claude and Codex configuration together.
+`dot apply` merges the Claude, Codex, and Sage configuration together.
 Before you recommend it, run both `scripts/claude.nu` and `scripts/codex.nu`, even if the audit covers one app.
-If you edited the repository configuration, rerun both comparisons.
+Run `scripts/skills.nu` and compare matching live and repository skill entries for fields that the repository replaces.
+If you edited the repository configuration, rerun all three comparisons.
 Ask the user to preview the full apply plan with `dot diff`.
-Recommend `dot apply` only if the user accepted the loss for every Merge risks line in the latest comparisons for both apps.
+Recommend `dot apply` only if the user accepted every loss in the latest comparisons, including Sage skill changes.
 If any risk lacks acceptance, list the open risks as blockers.
 
 ## Finish the report

@@ -5,7 +5,6 @@ on:
     paths:
       - .github/workflows/generate.yml
       - config/**
-      - scripts/vendor-skills.json
 
 permissions:
   contents: read
@@ -38,42 +37,15 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: changes
-        with:
-          filters: |
-            skills:
-              - scripts/vendor-skills.json
-      - if: steps.changes.outputs.skills == 'true'
-        uses: hustcer/setup-nu@1b8faed9a8ff673c8ce0beae243e0b72d0787241 # v3.30
-        with:
-          # renovate: datasource=github-releases depName=nushell/nushell
-          version: 0.118.0
-
-      - name: Vendor skills
-        if: steps.changes.outputs.skills == 'true'
-        run: scripts/vendor-skills
-        env:
-          GH_TOKEN: ${{ github.token }}
-
       - name: Update embedded file hashes
         run: go generate ./...
-
-      - name: Pick commit message
-        id: message
-        run: |
-          if [ "${{ steps.changes.outputs.skills }}" = true ]; then
-            echo "text=skills: Update vendored skills" >> "$GITHUB_OUTPUT"
-          else
-            echo "text=history: Update embedded file hashes" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: Commit to the Renovate PR
         uses: planetscale/ghcommit-action@a6b150b81dca5dd027baa898604418eec9e11465 # v0.2.22
         with:
-          commit_message: ${{ steps.message.outputs.text }}
+          commit_message: "history: Update embedded file hashes"
           repo: ${{ github.repository }}
           branch: ${{ github.head_ref }}
-          file_pattern: config/skills internal/history/hashes.json
+          file_pattern: internal/history/hashes.json
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}

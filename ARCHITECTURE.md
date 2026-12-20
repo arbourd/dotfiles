@@ -19,6 +19,7 @@ For copied files, the plan follows these rules.
 3. Report other differences as conflicts, skip those files, and exit with an error. Use `dot apply --force` to overwrite conflicts.
 
 Retired skill files and fish functions qualify for removal if their hashes match history.
+Sage now installs the retired skills listed in `sageSkills`, so stale cleanup skips their paths under `~/.agents/skills`.
 
 Apply uses atomic writes, so a failed write leaves the old file in place. It also creates private paths and sets their permissions separately from the plan. Diff previews the plan without writing.
 
@@ -26,13 +27,13 @@ Apply uses atomic writes, so a failed write leaves the old file in place. It als
 
 Apply and the audit preview use the file list in `internal/apply/files.go`. A missing live file counts as empty.
 
-Claude uses JSON Merge Patch (RFC 7396). The patch preserves omitted live keys and deletes keys set to `null`. Codex merges nested tables and keeps live keys that the repository omits. Repository values take precedence in both merges.
+Claude uses JSON Merge Patch (RFC 7396). The patch preserves omitted live keys and deletes keys set to `null`. Codex merges nested tables and keeps live keys that the repository omits. Sage replaces matching top-level keys and preserves omitted live keys. It merges the `skills` list by name. A repository skill replaces the live skill with the same name. It keeps the live profiles if the repository omits them. An empty profile list clears them. Live-only skills stay. Repository values take precedence in all three merges.
 
-Apply compares encoded values, so key order alone does not cause a write. The plan updates a regular file if its permissions differ from `0600`. Apply must be able to read the live configuration before it can update the file.
+Apply compares encoded values, so key order alone does not cause a write. The plan updates a regular file if its permissions differ from the mode in the file list. Apply must be able to read the live configuration before it can update the file.
 
-If the destination file is a symlink, apply reads the live values through that link. It replaces the link with a regular file of mode `0600` even when the values match. The target file stays intact. Apply follows symlinks in parent directories.
+If the destination file is a symlink, apply reads the live values through that link. It replaces the link with a regular file of the listed mode even when the values match. The target file stays intact. Apply follows symlinks in parent directories.
 
-A parse error in a merge stops apply before any writes. If apply changes plugin or marketplace keys, it prints one notice to run `dot install plugins`.
+A parse error in a merge stops apply before any writes. If apply changes plugin or marketplace keys, it prints one notice to run `dot install plugins`. If it changes Sage skills, it prints one notice to run `sage sync`.
 
 ### Diff output
 
@@ -54,7 +55,7 @@ JSON output uses plain text for each diff and writes one array followed by a new
 
 JSON output replaces invalid UTF-8 bytes in diff text with U+FFFD.
 
-The dot-audit skill uses `cmd/merge-preview` to read the full repository, live, and merged values. The preview program reads `DOT_DIR` and `HOME` and accepts `claude` or `codex`. It shares the merge code with apply and writes its results to standard output.
+The dot-audit skill uses `cmd/merge-preview` to read the full repository, live, and merged values. The preview program reads `DOT_DIR` and `HOME` and accepts `claude`, `codex`, or `sage`. It shares the merge code with apply and writes its results to standard output.
 
 ## Plugin marketplaces
 

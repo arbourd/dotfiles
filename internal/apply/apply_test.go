@@ -129,15 +129,11 @@ func TestEmbeddedPaths(t *testing.T) {
 func TestRemoveStale(t *testing.T) {
 	e := envtest.New(t)
 	u := ui.New(e.Env, t.TempDir(), false)
-	shipped, err := fs.ReadFile(dotfiles.FS, "config/skills/git-get/SKILL.md")
-	if err != nil {
-		t.Fatal(err)
-	}
+	shipped := mustRead(t, "config/sh/functions/k.fish")
 	files := map[string][]byte{
-		".claude/skills/git-get/SKILL.md":  shipped,
-		".agents/skills/git-get/SKILL.md":  shipped,
+		".config/fish/functions/k.fish":    shipped,
+		".config/fish/functions/kctx.fish": shipped,
 		".claude/skills/personal/SKILL.md": shipped,
-		".claude/skills/git-open/SKILL.md": shipped,
 	}
 	for name, data := range files {
 		path := filepath.Join(e.Home, name)
@@ -148,42 +144,71 @@ func TestRemoveStale(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	retired := filepath.Join(e.Home, ".config/fish/functions/lg.fish")
+	if err := os.WriteFile(retired, mustRead(t, "config/sh/functions/lg.fish"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
-	link := filepath.Join(e.Home, ".agents/skills/git-open/SKILL.md")
-	target := filepath.Join(t.TempDir(), "SKILL.md")
-	data, err := fs.ReadFile(dotfiles.FS, "config/skills/git-open/SKILL.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(target, data, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+	link := filepath.Join(e.Home, ".config/fish/functions/tf.fish")
+	target := filepath.Join(t.TempDir(), "tf.fish")
+	if err := os.WriteFile(target, mustRead(t, "config/sh/functions/tf.fish"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(target, link); err != nil {
 		t.Fatal(err)
 	}
 
-	current := targets([]change{{file: file{dst: ".agents/skills/git-get/SKILL.md"}}})
+	current := targets([]change{{file: file{dst: ".config/fish/functions/k.fish"}}})
 	stale := findStale(e.Home, current)
 	if err := removeStale(u, e.Home, stale); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := os.Readlink(link); err != nil || got != target {
-		t.Errorf("retired skill link = %q, %v, want %q", got, err, target)
+		t.Errorf("retired function link = %q, %v, want %q", got, err, target)
 	}
-
-	if _, err := os.Lstat(filepath.Join(e.Home, ".claude/skills/git-get")); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("retired skill directory still exists: %v", err)
+	if _, err := os.Lstat(retired); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("retired function still exists: %v", err)
 	}
 	for name := range files {
-		if name == ".claude/skills/git-get/SKILL.md" {
-			continue
-		}
 		if _, err := os.Lstat(filepath.Join(e.Home, name)); err != nil {
 			t.Error(err)
 		}
+	}
+}
+
+func mustRead(t *testing.T, name string) []byte {
+	t.Helper()
+	data, err := fs.ReadFile(dotfiles.FS, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+func TestRemoveStaleMigratedSkill(t *testing.T) {
+	e := envtest.New(t)
+	u := ui.New(e.Env, t.TempDir(), false)
+	data, err := os.ReadFile("testdata/git-get.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range skillDirs {
+		path := filepath.Join(e.Home, dir, "git-get/SKILL.md")
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := removeStale(u, e.Home, findStale(e.Home, nil)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(e.Home, ".claude/skills/git-get")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("retired Claude skill directory still exists: %v", err)
+	}
+	if got, err := os.ReadFile(filepath.Join(e.Home, ".agents/skills/git-get/SKILL.md")); err != nil || string(got) != string(data) {
+		t.Errorf("Sage skill changed: %v", err)
 	}
 }
 
@@ -346,7 +371,7 @@ func TestDiffJSON(t *testing.T) {
 		if err := json.Unmarshal(e.Out.Bytes(), &entries); err != nil {
 			t.Fatal(err)
 		}
-		if want := len(sourceFiles()) + 3; len(entries) != want {
+		if want := len(sourceFiles()) + 4; len(entries) != want {
 			t.Errorf("DiffJSON() wrote %d entries, want %d", len(entries), want)
 		}
 		for _, entry := range entries {
@@ -382,7 +407,7 @@ func TestDiffJSON(t *testing.T) {
 	if err := json.Unmarshal(e.Out.Bytes(), &entries); err != nil {
 		t.Fatal(err)
 	}
-	if want := len(sourceFiles()) + 3; len(entries) != want {
+	if want := len(sourceFiles()) + 4; len(entries) != want {
 		t.Errorf("DiffJSON() wrote %d entries, want %d", len(entries), want)
 	}
 	byDst := map[string]map[string]string{}

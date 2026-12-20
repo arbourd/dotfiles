@@ -40,33 +40,36 @@ def "renovate managers for internal/install/pins.go match every pin, and config/
     assert str contains (open --raw $"($DOTFILES)/config/sh/fish_plugins") $"jorgebucaran/fisher@($fisher)\n"
 }
 
+def expected-pin [repo, ref]: nothing -> record {
+    let field = if $ref =~ '^(?:[0-9a-f]{40}|[0-9a-f]{64})$' { 'currentDigest' } else { 'currentValue' }
+    {depName: $repo} | insert $field $ref
+}
+
 @test
-def "renovate managers for workflows and agent marketplaces match every pin" [] {
+def "renovate managers for workflows, agent marketplaces and skills match every pin" [] {
     let ci_file = '.github/workflows/ci.yml'
-    let generate_file = '.github/workflows/generate.yml'
     let claude_file = 'config/agents/claude/settings.jsonc'
     let codex_file = 'config/agents/codex/config.toml'
+    let skills_file = 'config/agents/sage.yaml'
     let ci = open --raw ($DOTFILES | path join $ci_file)
         | parse --regex 'depName=(?<depName>goreleaser/goreleaser)\n\s*version: (?<currentValue>\S+)'
-    let nushell = [$ci_file $generate_file] | each {|file|
-        open --raw ($DOTFILES | path join $file)
-            | parse --regex 'depName=(?<depName>nushell/nushell)\n\s*version: (?<currentValue>\S+)'
-    }
+    let nushell = open --raw ($DOTFILES | path join $ci_file)
+        | parse --regex 'depName=(?<depName>nushell/nushell)\n\s*version: (?<currentValue>\S+)'
     let claude = ^sqlite3 ':memory:' $"SELECT json\(CAST\(readfile\('($DOTFILES)/($claude_file)'\) AS TEXT\)\)"
-        | from json | get extraKnownMarketplaces | values
-        | each {|m| let field = if $m.source.ref =~ '^(?:[0-9a-f]{40}|[0-9a-f]{64})$' { 'currentDigest' } else { 'currentValue' }
-            {depName: $m.source.repo} | insert $field $m.source.ref }
+        | from json | get extraKnownMarketplaces | values | compact
+        | each {|m| expected-pin $m.source.repo $m.source.ref }
     let codex = open ($DOTFILES | path join $codex_file) | get marketplaces | values
         | each {|m| {depName: ($m.source | str replace -r '^https://github\.com/(.+)\.git$' '$1'), currentValue: $m.ref} }
+    let skills = open ($DOTFILES | path join $skills_file) | get skills
+        | each {|s| expected-pin ($s.repo | str replace 'https://github.com/' '') $s.ref }
 
     assert equal ($ci | length) 2
-    assert equal ($nushell.0 | length) 1
-    assert equal $nushell.0 $nushell.1
+    assert equal ($nushell | length) 1
     for case in [
-        {file: $ci_file, expected: ($ci | append $nushell.0)}
-        {file: $generate_file, expected: $nushell.1}
+        {file: $ci_file, expected: ($ci | append $nushell)}
         {file: $claude_file, expected: $claude}
         {file: $codex_file, expected: $codex}
+        {file: $skills_file, expected: $skills}
     ] {
         let fields = [depName currentValue currentDigest]
         let actual = renovate-matches $case.file | select --optional ...$fields | sort
