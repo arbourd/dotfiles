@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 func TestPreviewSage(t *testing.T) {
@@ -225,7 +225,7 @@ func TestPreviewSageRejectsInvalidSkills(t *testing.T) {
 			name:    "repo skills must be a list",
 			repo:    "skills: invalid\n",
 			live:    valid,
-			wantErr: "repo.yaml: yaml: unmarshal errors",
+			wantErr: "repo.yaml: yaml: construct errors",
 		},
 		{
 			name:    "live skill needs a name",
