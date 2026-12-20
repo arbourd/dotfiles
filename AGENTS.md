@@ -52,7 +52,7 @@ For configuration or skill drift audits, read [dot-audit](.agents/skills/dot-aud
 
 ### Agent configuration
 
-For Claude or Codex configuration changes, preview the merge with `dot diff`.
+For Claude, Codex, or Sage configuration changes, preview the merge with `dot diff`.
 
 For Claude configuration, record only chosen values and note each default. Keep Claude hooks local because repository hook arrays replace live arrays for the same event.
 

@@ -82,3 +82,11 @@ func isStale(dst, key string) bool {
 	data, err := os.ReadFile(dst)
 	return err == nil && history.Known(key, sha256.Sum256(data))
 }
+
+func targets(changes []change) map[string]bool {
+	set := make(map[string]bool, len(changes))
+	for _, c := range changes {
+		set[strings.ToLower(c.dst)] = true
+	}
+	return set
+}

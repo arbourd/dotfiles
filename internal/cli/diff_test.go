@@ -99,7 +99,7 @@ func TestDiffMerged(t *testing.T) {
 	write(repo, `{"a": 1, "nested": {"remove": null}}`)
 	const removed = `-    "remove": true`
 	text := runMain(t, e, "diff")
-	for _, want := range []string{"Merge: " + dst, removed, "0 creates, 1 updates, 0 removes, 0 conflicts"} {
+	for _, want := range []string{"Merge: " + dst, removed, "0 creates, 1 update, 0 removes, 0 conflicts"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("text diff omitted %q:\n%s", want, text)
 		}
