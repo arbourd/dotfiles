@@ -35,6 +35,11 @@ Keep `config/sh/fish_plugins` to one plugin per line. Omit comments and blank li
 
 Add new packages to `config/homebrew/Brewfile`. Run its bundle with `HOMEBREW_BUNDLE_NO_LOCK=1` to prevent a lockfile.
 
+## GitHub Release
+
+Include changes that downstream users notice: changes to dot commands, behavior, or output, and changes to installed or linked configuration.
+Skip test-only edits, internal refactors, and routine CI or Renovate maintenance.
+
 ## AI agents
 
 The Antigravity `~/.gemini` paths come from Gemini CLI and remain unverified.
