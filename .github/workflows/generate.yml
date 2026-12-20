@@ -48,7 +48,7 @@ jobs:
         uses: hustcer/setup-nu@1b8faed9a8ff673c8ce0beae243e0b72d0787241 # v3.30
         with:
           # renovate: datasource=github-releases depName=nushell/nushell
-          version: 0.117.0
+          version: 0.118.0
 
       - name: Vendor skills
         if: steps.changes.outputs.skills == 'true'
