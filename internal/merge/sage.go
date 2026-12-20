@@ -10,7 +10,7 @@ import (
 	"os"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // Match Sage's manifest schema. Pointers distinguish omitted and empty values.
