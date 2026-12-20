@@ -3,7 +3,7 @@ skills:
     - name: go
       repo: https://github.com/spf13/go-skills
       path: go
-      ref: 383c2f8916313b7f1260a6d15d92a468e4ecc89e
+      ref: 050ab39662451d0bba93f9ee01cee163b610e45d
     - name: git-get
       repo: https://github.com/arbourd/git-get
       path: skills/git-get
