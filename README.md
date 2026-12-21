@@ -36,10 +36,14 @@ DOT_DIR="$PWD" go run ./cmd/dot apply
 
 Changes to `config/` require updated file hashes. Run `go generate ./...`. Stage `internal/history/hashes.json`.
 
-## Merge previews
+## Preview changes
 
-Run `dot diff` before you apply changes. Each changed merge entry has a `Merge:` header and shows changes to keys that the repository sets.
+Run `dot diff` before you apply changes. The preview includes file changes, merges, conflicts, and removals.
 
-`dot diff` shows which configuration symlinks `dot apply` will replace. Apply writes a regular file with mode `0600` at each of those paths and leaves the symlink targets intact.
+Apply skips conflicts and reports the reason for each one. Review conflicts with `dot diff`. Use `dot apply --force` to overwrite conflicts.
+
+Each changed merge entry has a `Merge:` header and shows changes to keys that the repository sets.
+
+`dot diff` shows which merged configuration symlinks `dot apply` will replace. Apply writes a regular file with mode `0600` at each of those paths and leaves the symlink targets intact.
 
 Run `dot diff --json` for [JSON output](ARCHITECTURE.md#diff-output).

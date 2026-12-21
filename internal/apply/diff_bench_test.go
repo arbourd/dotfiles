@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/arbourd/dotfiles"
 	"github.com/arbourd/dotfiles/internal/env/envtest"
 	"github.com/arbourd/dotfiles/internal/ui"
 )
@@ -93,17 +92,12 @@ func setupLargeDiffBenchmark(b *testing.B) (*envtest.Env, *ui.UI) {
 // setupDiffBenchmark applies the dotfiles to a temporary home with an optional Git config override.
 func setupDiffBenchmark(b *testing.B, gitConfig []byte) (*envtest.Env, *ui.UI) {
 	b.Helper()
-	e := envtest.New(b)
-	dir := b.TempDir()
-	if err := os.CopyFS(dir, dotfiles.FS); err != nil {
-		b.Fatal(err)
-	}
+	e, u := emptyHome(b)
 	if gitConfig != nil {
-		if err := os.WriteFile(filepath.Join(dir, "config/git/config"), gitConfig, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(u.Dir, "config/git/config"), gitConfig, 0o644); err != nil {
 			b.Fatal(err)
 		}
 	}
-	u := ui.New(e.Env, dir, false)
 	if err := Apply(u, false); err != nil {
 		b.Fatal(err)
 	}

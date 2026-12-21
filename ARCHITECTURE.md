@@ -10,16 +10,15 @@ The pre-commit hook runs the generator on a temporary copy of the staged files. 
 
 ## Apply and diff
 
-`internal/apply` builds the plan from the source files and their destinations under the home directory. Each planned copy records the source contents, destination, desired permissions, and action. The plan also lists retired files that qualify for removal.
+`internal/apply` builds the plan from the source files and their destinations under the home directory. Each planned copy records the source contents, destination, desired permissions, and action. Planned conflicts also record a reason. The plan lists retired files that qualify for removal.
 
 For copied files, the plan follows these rules.
 
 1. Keep a file if its content and permissions match. Repair permissions if only those differ.
 2. Write missing files and replace copies whose hashes match a version in history.
-3. Report other differences as conflicts, skip those files, and exit with an error. Use `dot apply --force` to overwrite conflicts.
+3. Report other differences as conflicts, skip those files, and exit with an error. Review conflicts with `dot diff`. Use `dot apply --force` to overwrite conflicts.
 
-Retired skill files and fish functions qualify for removal if their hashes match history.
-Sage now installs the retired skills listed in `sageSkills`, so stale cleanup skips their paths under `~/.agents/skills`.
+Retired skill files and fish functions qualify for removal if their hashes match history. Sage installs the retired skills listed in `sageSkills`, so stale cleanup skips their paths under `~/.agents/skills`.
 
 Apply uses atomic writes, so a failed write leaves the old file in place. It also creates private paths and sets their permissions separately from the plan. Diff previews the plan without writing.
 
@@ -27,7 +26,9 @@ Apply uses atomic writes, so a failed write leaves the old file in place. It als
 
 Apply and the audit preview use the file list in `internal/apply/files.go`. A missing live file counts as empty.
 
-Claude uses JSON Merge Patch (RFC 7396). The patch preserves omitted live keys and deletes keys set to `null`. Codex merges nested tables and keeps live keys that the repository omits. Sage replaces matching top-level keys and preserves omitted live keys. It merges the `skills` list by name. A repository skill replaces the live skill with the same name. It keeps the live profiles if the repository omits them. An empty profile list clears them. Live-only skills stay. Repository values take precedence in all three merges.
+Claude uses JSON Merge Patch (RFC 7396). The patch preserves omitted live keys and deletes keys set to `null`. Codex merges nested tables and keeps live keys that the repository omits.
+
+Sage replaces matching top-level keys and preserves omitted live keys. It merges the `skills` list by name and keeps live-only skills. A repository skill replaces the live skill with the same name. It keeps the live skill's profile list if the repository omits that list. An empty profile list clears it.
 
 Apply compares encoded values, so key order alone does not cause a write. The plan updates a regular file if its permissions differ from the mode in the file list. Apply must be able to read the live configuration before it can update the file.
 
@@ -37,11 +38,15 @@ A parse error in a merge stops apply before any writes. If apply changes plugin 
 
 ### Diff output
 
-Both formats use the same plan for copies, merges, and removals. Both render changes as a unified diff, a patch format with file headers and changed lines. Copy creates use `/dev/null` as the old path. Removals use it as the new path. If the plan changes an existing file's permissions, the diff adds a `mode` line before the file headers. For a merged symlink, the diff adds a replacement line before the file headers. These lines appear even when the content matches.
+Both formats use the same plan for copies, merges, and removals. Both render changes as a unified diff, a patch format with file headers and changed lines. Copy creates use `/dev/null` as the old path. Removals use it as the new path. If an existing regular file has different permissions from the desired mode, the diff adds a `mode` line before the file headers. For a merged symlink, the diff adds a replacement line before the file headers. These lines appear even when the content matches.
 
 Merge diffs show key paths that the repository sets, including keys that a Claude patch deletes with `null`. The diff shows the full live value when the merge replaces it. Both sides use the same encoder.
 
-Text output skips unchanged files, labels conflicts and changed merges, and ends with a summary. The summary counts writes to existing merged files as updates. Text output can use terminal colors.
+Apply and diff report conflict reasons for modified files, directories, symlinks, and other file types. For modified conflicts, they count added and removed lines in the rendered patch. The patch goes from the live file to the source, so apply swaps the counts to report local edits.
+
+For symlink conflicts, the reason and diff body shorten home directory targets with `~/` and escape control characters.
+
+Text output skips unchanged files, labels changed merges and each conflict with its reason, and ends with a summary. The summary counts writes to existing merged files as updates. Text output can use terminal colors.
 
 JSON output uses plain text for each diff and writes one array followed by a newline. The array includes one entry per planned copy, merge, or removal, including unchanged files.
 
@@ -51,6 +56,8 @@ JSON output uses plain text for each diff and writes one array followed by a new
 | `action` | `keep`, `create`, `update`, or `conflict` for copies. `keep`, `create`, or `update` for merges. `remove` for removals. |
 | `src` | Source path relative to the source directory. Present for copies and merges. |
 | `dst` | Destination path relative to the home directory. |
+| `reason` | Conflict reason. Present only for conflicts. |
+| `added`, `removed` | Line counts in the diff direction. Present only for modified conflicts. |
 | `diff` | Unified diff text for changed and conflicting copies, changed merges, and removals. |
 
 JSON output replaces invalid UTF-8 bytes in diff text with U+FFFD.

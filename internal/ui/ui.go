@@ -69,7 +69,11 @@ func (u *UI) Log(msg string) {
 
 // Status prints a one-line status.
 func (u *UI) Status(kind Kind, detail string) {
-	detail = u.Tilde(detail)
+	u.StatusText(kind, u.Tilde(detail))
+}
+
+// StatusText prints a one-line status with literal detail text.
+func (u *UI) StatusText(kind Kind, detail string) {
 	if !u.Color() {
 		fmt.Fprintf(u.Env.Stdout, "%-8s %s\n", kind, detail)
 		return
