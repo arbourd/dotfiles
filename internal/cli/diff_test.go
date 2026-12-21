@@ -1,9 +1,7 @@
 package cli
 
 import (
-	"context"
 	"encoding/json"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -30,15 +28,20 @@ func runMain(t *testing.T, e *envtest.Env, args ...string) string {
 	t.Helper()
 	e.Out.Reset()
 	e.ErrOut.Reset()
-	if code := Main(context.Background(), e.Env, "", "", args); code != 0 {
+	if code := Main(t.Context(), e.Env, "", "", args); code != 0 {
 		t.Fatalf("%v: exit %d: %s", args, code, e.ErrOut)
 	}
 	return e.Out.String()
 }
 
-func decodeEntries(t *testing.T, raw string) []map[string]string {
+// diffEntry holds the string fields of a dot diff --json entry.
+type diffEntry struct {
+	Kind, Action, Src, Dst, Diff string
+}
+
+func decodeEntries(t *testing.T, raw string) []diffEntry {
 	t.Helper()
-	var entries []map[string]string
+	var entries []diffEntry
 	if err := json.Unmarshal([]byte(raw), &entries); err != nil {
 		t.Fatalf("diff --json: %v:\n%s", err, raw)
 	}
@@ -47,6 +50,7 @@ func decodeEntries(t *testing.T, raw string) []map[string]string {
 
 // Copy entries are covered in apply.TestDiffJSON. This test covers the command and merge entries.
 func TestDiffJSON(t *testing.T) {
+	t.Parallel()
 	e := repoHome(t)
 	runMain(t, e, "apply")
 	entries := decodeEntries(t, runMain(t, e, "diff", "--json"))
@@ -58,15 +62,15 @@ func TestDiffJSON(t *testing.T) {
 		".claude.json":          "config/agents/claude/config.jsonc",
 		".claude/settings.json": "config/agents/claude/settings.jsonc",
 		".codex/config.toml":    "config/agents/codex/config.toml",
+		".agents/sage.yaml":     "config/agents/sage.yaml",
 	}
 	for _, entry := range entries {
-		dst := entry["dst"]
+		dst := entry.Dst
 		src, ok := mergeSources[dst]
 		if !ok {
 			continue
 		}
-		want := map[string]string{"kind": "merge", "action": "keep", "src": src, "dst": dst}
-		if !maps.Equal(entry, want) {
+		if want := (diffEntry{Kind: "merge", Action: "keep", Src: src, Dst: dst}); entry != want {
 			t.Errorf("%s: entry %v, want %v", dst, entry, want)
 		}
 		delete(mergeSources, dst)
@@ -77,6 +81,7 @@ func TestDiffJSON(t *testing.T) {
 }
 
 func TestDiffMerged(t *testing.T) {
+	t.Parallel()
 	e := repoHome(t)
 	const src = "config/agents/claude/config.jsonc"
 	const dst = ".claude.json"
@@ -112,18 +117,17 @@ func TestDiffMerged(t *testing.T) {
 	}
 
 	entries := decodeEntries(t, raw)
-	i := slices.IndexFunc(entries, func(entry map[string]string) bool { return entry["dst"] == dst })
+	i := slices.IndexFunc(entries, func(entry diffEntry) bool { return entry.Dst == dst })
 	if i < 0 {
 		t.Fatalf("missing merge entry for %s", dst)
 	}
 	entry := entries[i]
-	diff := entry["diff"]
-	delete(entry, "diff")
-	if want := map[string]string{"kind": "merge", "action": "update", "src": src, "dst": dst}; !maps.Equal(entry, want) {
-		t.Errorf("entry %v, want %v", entry, want)
+	if !strings.Contains(entry.Diff, removed) || strings.Contains(entry.Diff, "\x1b[") {
+		t.Errorf("diff = %q, want %q and no colors", entry.Diff, removed)
 	}
-	if !strings.Contains(diff, removed) || strings.Contains(diff, "\x1b[") {
-		t.Errorf("diff = %q, want %q and no colors", diff, removed)
+	entry.Diff = ""
+	if want := (diffEntry{Kind: "merge", Action: "update", Src: src, Dst: dst}); entry != want {
+		t.Errorf("entry %v, want %v", entry, want)
 	}
 }
 
@@ -135,7 +139,7 @@ func TestDiffJSONPlanError(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	code := Main(context.Background(), e.Env, "", "", []string{"diff", "--json"})
+	code := Main(t.Context(), e.Env, "", "", []string{"diff", "--json"})
 	if code != 1 || !strings.Contains(e.ErrOut.String(), src) {
 		t.Errorf("exit %d, stderr %q, want exit 1 and an error for %s", code, e.ErrOut, src)
 	}

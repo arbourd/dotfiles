@@ -26,10 +26,10 @@ func usageErrorf(format string, a ...any) error {
 
 // Main runs dot with args and returns its exit code.
 func Main(ctx context.Context, e *env.Env, version, commit string, args []string) int {
-	return run(ctx, e, version, commit, DefaultTargets(), args)
+	return run(ctx, e, version, commit, installTargets(), args)
 }
 
-func run(ctx context.Context, e *env.Env, version, commit string, ts Targets, args []string) int {
+func run(ctx context.Context, e *env.Env, version, commit string, ts []Target, args []string) int {
 	a := &app{env: e, version: version, commit: commit, targets: ts}
 	root := a.root()
 	if args == nil {
@@ -61,7 +61,7 @@ type app struct {
 	env     *env.Env
 	version string
 	commit  string
-	targets Targets
+	targets []Target
 	verbose bool
 	// helpErr is set when --help names an unknown command; cobra's help func cannot return it.
 	helpErr error
@@ -123,7 +123,7 @@ func (a *app) root() *cobra.Command {
 	root.AddCommand(
 		a.applyCommand(),
 		a.diffCommand(),
-		a.targetCommand("install", "installs all packages, or just the targets given", a.targets.Install),
+		a.targetCommand("install", "installs all packages, or just the targets given", a.targets),
 		&cobra.Command{
 			Use:   "update",
 			Short: "shows how to upgrade dot",

@@ -3,16 +3,11 @@ package merge
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"maps"
 
 	"github.com/tailscale/hujson"
 )
-
-// parseError reports JSONC that could not be parsed.
-type parseError struct{ err error }
-
-func (e *parseError) Error() string { return "parse JSONC: " + e.err.Error() }
-func (e *parseError) Unwrap() error { return e.err }
 
 // parseJSONC decodes JSONC (comments, trailing commas). Blank input is {}.
 // Numbers stay json.Number so large integers and 1.0 survive a round trip.
@@ -23,13 +18,13 @@ func parseJSONC(b []byte) (any, error) {
 	// Standardize rewrites its input in place, so give it a copy.
 	std, err := hujson.Standardize(bytes.Clone(b))
 	if err != nil {
-		return nil, &parseError{err}
+		return nil, fmt.Errorf("parse JSONC: %w", err)
 	}
 	dec := json.NewDecoder(bytes.NewReader(std))
 	dec.UseNumber()
 	var v any
 	if err := dec.Decode(&v); err != nil {
-		return nil, &parseError{err}
+		return nil, fmt.Errorf("parse JSONC: %w", err)
 	}
 	return v, nil
 }

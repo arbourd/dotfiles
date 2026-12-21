@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
-	"strings"
 	"unicode/utf8"
 
 	"github.com/arbourd/dotfiles/internal/ui"
@@ -42,7 +41,9 @@ func Apply(u *ui.UI, force bool) error {
 		}
 		dst := filepath.Join(home, c.dst)
 		if c.action == conflict {
-			u.StatusText(ui.Conflict, fmt.Sprintf("%-*s  %s", pathWidth, u.Tilde(dst), localReason(home, c)))
+			// Apply reports local edits, so reverse the diff direction.
+			reason := withCounts(c.reason, c.removed, c.added)
+			u.StatusText(ui.Conflict, fmt.Sprintf("%-*s  %s", pathWidth, u.Tilde(dst), reason))
 			continue
 		}
 
@@ -69,19 +70,6 @@ func Apply(u *ui.UI, force bool) error {
 		return nil
 	}
 	return fmt.Errorf("%s. Review with 'dot diff' or overwrite with 'dot apply --force'", countNoun(conflicts, "conflict"))
-}
-
-func localReason(home string, c change) string {
-	if c.reason != reasonModified {
-		return c.reason
-	}
-	var body strings.Builder
-	if err := writeChange(&body, home, c, diffOptions(false)); err != nil {
-		return c.reason
-	}
-	// Reverse the counts to report local edits to the source.
-	added, removed := lineCounts(body.String())
-	return fmt.Sprintf("%s, +%d -%d", c.reason, removed, added)
 }
 
 func countNoun(count int, noun string) string {

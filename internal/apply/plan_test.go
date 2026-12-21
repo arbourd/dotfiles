@@ -17,18 +17,19 @@ func TestDecide(t *testing.T) {
 	}
 	edited := []byte("local edit")
 	tests := []struct {
-		name   string
-		home   []byte // contents of the home file, nil for none
-		link   string // target of the home file
-		force  bool
-		source []byte
-		want   action
-		reason string
+		name           string
+		home           []byte // contents of the home file, nil for none
+		link           string // target of the home file
+		force          bool
+		source         []byte
+		want           action
+		reason         string
+		added, removed int
 	}{
 		{name: "identical", home: shipped, source: shipped, want: keep},
 		{name: "missing", source: shipped, want: create},
 		{name: "shipped version", home: shipped, source: edited, want: write},
-		{name: "local edit", home: edited, source: []byte("source\n"), want: conflict, reason: reasonModified},
+		{name: "local edit", home: edited, source: []byte("source\n"), want: conflict, reason: reasonModified, added: 1, removed: 1},
 		{name: "forced local edit", home: edited, source: shipped, force: true, want: write},
 		{name: "other link", link: "elsewhere/init.lua", source: shipped, want: conflict, reason: `symlink to elsewhere/init.lua`},
 		{name: "control characters in link", link: "x\nupdated ~/.zshrc", source: shipped, want: conflict, reason: `symlink to x\nupdated ~/.zshrc`},
@@ -57,7 +58,7 @@ func TestDecide(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if want := (verdict{action: tt.want, reason: tt.reason}); got != want {
+			if want := (verdict{action: tt.want, reason: tt.reason, added: tt.added, removed: tt.removed}); got != want {
 				t.Errorf("decide() = %+v, want %+v", got, want)
 			}
 		})

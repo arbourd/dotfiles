@@ -48,8 +48,6 @@ type Runner struct {
 	mu       sync.Mutex
 	handlers map[string]Handler
 	calls    []env.Cmd
-	// Real lets the named commands run for real, for tests that need git.
-	Real map[string]bool
 }
 
 // Handle registers h for name, which also makes LookPath find it.
@@ -83,16 +81,12 @@ type ExitError struct {
 
 func (e ExitError) Error() string { return fmt.Sprintf("%s: exit status %d", e.Name, e.Code) }
 
-func (r *Runner) Run(ctx context.Context, c env.Cmd) error {
+func (r *Runner) Run(_ context.Context, c env.Cmd) error {
 	r.mu.Lock()
 	r.calls = append(r.calls, c)
 	h, ok := r.handlers[c.Name]
-	real := r.Real[c.Name]
 	r.mu.Unlock()
 
-	if real {
-		return env.ExecRunner{}.Run(ctx, c)
-	}
 	if !ok {
 		return &exec.Error{Name: c.Name, Err: exec.ErrNotFound}
 	}
@@ -110,9 +104,6 @@ func (r *Runner) LookPath(name string) (string, error) {
 	defer r.mu.Unlock()
 	if _, ok := r.handlers[name]; ok {
 		return "/fake/bin/" + name, nil
-	}
-	if r.Real[name] {
-		return exec.LookPath(name)
 	}
 	return "", &exec.Error{Name: name, Err: exec.ErrNotFound}
 }

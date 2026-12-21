@@ -42,7 +42,7 @@ Both formats use the same plan for copies, merges, and removals. Both render cha
 
 Merge diffs show key paths that the repository sets, including keys that a Claude patch deletes with `null`. The diff shows the full live value when the merge replaces it. Both sides use the same encoder.
 
-Apply and diff report conflict reasons for modified files, directories, symlinks, and other file types. For modified conflicts, they count added and removed lines in the rendered patch. The patch goes from the live file to the source, so apply swaps the counts to report local edits.
+Apply and diff report conflict reasons for modified files, directories, symlinks, and other file types. For modified conflicts, they count the lines that the patch adds and removes. The patch goes from the live file to the source, so apply swaps the counts to report local edits.
 
 For symlink conflicts, the reason and diff body shorten home directory targets with `~/` and escape control characters.
 

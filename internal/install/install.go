@@ -88,9 +88,8 @@ func Fisher(ctx context.Context, u *ui.UI) error {
 	if err := os.MkdirAll(filepath.Join(fishDir, "functions"), 0o755); err != nil {
 		return err
 	}
-	// fisher's version is pinned in fish_plugins; `fisher install` would conflict with an existing fisher.
-	// Downloading here makes a failed fetch an error; fish's `&&` only checks `source`.
-	// FisherVersion matches the fisher pin in config/sh/fish_plugins, which `fisher update` keeps.
+	// Download the pinned Fisher script because `fisher install` can conflict with an existing copy.
+	// Fetch separately because fish only checks the exit status of `source`.
 	script, err := fetch(ctx, FisherBaseURL+"/"+FisherCommit+"/functions/fisher.fish")
 	if err != nil {
 		return err

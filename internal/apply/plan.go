@@ -12,6 +12,8 @@ import (
 	"strings"
 
 	"github.com/arbourd/dotfiles/internal/history"
+	"znkr.io/diff"
+	"znkr.io/diff/textdiff"
 )
 
 type action int
@@ -36,6 +38,8 @@ type change struct {
 	reason string
 	merged *mergedFile // nil for a copied file
 	notice string
+	// For modified conflicts, counts run from the live file to the source.
+	added, removed int
 }
 
 type applyPlan struct {
@@ -56,7 +60,7 @@ func plan(dir, home string, force bool) (applyPlan, error) {
 		if err != nil {
 			return applyPlan{}, fmt.Errorf("plan %s: %w", f.dst, err)
 		}
-		changes = append(changes, change{file: f, data: data, action: v.action, reason: v.reason})
+		changes = append(changes, change{file: f, data: data, action: v.action, reason: v.reason, added: v.added, removed: v.removed})
 	}
 	merged, err := planMerged(dir, home)
 	if err != nil {
@@ -68,8 +72,9 @@ func plan(dir, home string, force bool) (applyPlan, error) {
 }
 
 type verdict struct {
-	action action
-	reason string
+	action         action
+	reason         string
+	added, removed int
 }
 
 func decide(f file, home string, data []byte, force bool) (verdict, error) {
@@ -102,7 +107,28 @@ func decide(f file, home string, data []byte, force bool) (verdict, error) {
 	if force || history.Known(f.src, sha256.Sum256(have)) {
 		return verdict{action: write}, nil
 	}
-	return verdict{action: conflict, reason: reasonModified}, nil
+	added, removed := lineCounts(string(have), string(data))
+	return verdict{action: conflict, reason: reasonModified, added: added, removed: removed}, nil
+}
+
+// lineCounts uses the same diff options as the rendered patch.
+func lineCounts(old, next string) (added, removed int) {
+	for _, e := range textdiff.Edits(old, next, diffOptions(false)...) {
+		switch e.Op {
+		case diff.Insert:
+			added++
+		case diff.Delete:
+			removed++
+		}
+	}
+	return added, removed
+}
+
+func withCounts(reason string, added, removed int) string {
+	if reason != reasonModified {
+		return reason
+	}
+	return fmt.Sprintf("%s, +%d -%d", reason, added, removed)
 }
 
 func nonRegularReason(path, home string, mode fs.FileMode) (string, error) {

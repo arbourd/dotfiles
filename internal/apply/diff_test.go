@@ -12,8 +12,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/arbourd/dotfiles/internal/env/envtest"
-	"znkr.io/diff/textdiff"
-	"znkr.io/diff/textdiff/color"
 )
 
 func TestDiffShowsRemoval(t *testing.T) {
@@ -208,7 +206,7 @@ func TestDiffJSONCleanHome(t *testing.T) {
 	if err := json.Unmarshal(e.Out.Bytes(), &entries); err != nil {
 		t.Fatal(err)
 	}
-	if want := len(sourceFiles()) + 4; len(entries) != want {
+	if want := plannedFiles(); len(entries) != want {
 		t.Errorf("DiffJSON() wrote %d entries, want %d", len(entries), want)
 	}
 	for _, entry := range entries {
@@ -247,7 +245,7 @@ func TestDiffJSON(t *testing.T) {
 	if err := json.Unmarshal(e.Out.Bytes(), &entries); err != nil {
 		t.Fatal(err)
 	}
-	if want := len(sourceFiles()) + 4; len(entries) != want {
+	if want := plannedFiles(); len(entries) != want {
 		t.Errorf("DiffJSON() wrote %d entries, want %d", len(entries), want)
 	}
 	byDst := map[string]entry{}
@@ -328,6 +326,14 @@ func TestDiffJSONInvalidUTF8(t *testing.T) {
 	t.Errorf("DiffJSON() omitted %s", dst)
 }
 
+func plannedFiles() int {
+	n := len(sourceFiles())
+	for _, group := range mergedFiles {
+		n += len(group.files)
+	}
+	return n
+}
+
 func TestDiffJSONRemoval(t *testing.T) {
 	e := envtest.New(t)
 	const rel = ".agents/skills/vendor.json"
@@ -344,14 +350,9 @@ func TestDiffJSONRemoval(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	enc := json.NewEncoder(e.Out)
-	enc.SetEscapeHTML(false)
-	if err := enc.Encode(got); err != nil {
-		t.Fatal(err)
-	}
-	want := `[{"kind":"remove","action":"remove","dst":"` + rel + `","diff":"--- a/` + rel + `\n+++ /dev/null\n@@ -1 +0,0 @@\n-{}\n"}]` + "\n"
-	if got := e.Out.String(); got != want {
-		t.Errorf("encoded removal = %q, want %q", got, want)
+	want := []entry{{Kind: "remove", Action: "remove", Dst: rel, Diff: "--- a/" + rel + "\n+++ /dev/null\n@@ -1 +0,0 @@\n-{}\n"}}
+	if !slices.Equal(got, want) {
+		t.Errorf("removal entries = %+v, want %+v", got, want)
 	}
 	if _, err := os.Stat(path); err != nil {
 		t.Errorf("file after diff: %v", err)
@@ -411,30 +412,6 @@ func TestDiffModifiedCounts(t *testing.T) {
 	}
 	if *got.Added != 1 || *got.Removed != 3 {
 		t.Errorf("DiffJSON() .zshrc counts = added %d, removed %d, want 1, 3", *got.Added, *got.Removed)
-	}
-}
-
-func TestLineCounts(t *testing.T) {
-	colored := textdiff.Unified("-- comment\nother\n", "++ comment\n",
-		textdiff.UnifiedHeader("a/file", "b/file"),
-		textdiff.TerminalColors(color.HunkHeaders(1, 36), color.Deletes(1, 31), color.Inserts(1, 32)))
-	for _, tt := range []struct {
-		name           string
-		body           string
-		added, removed int
-	}{
-		{"headers only", "mode 0600 -> 0644\n--- a/file\n+++ b/file\n", 0, 0},
-		{"comment edits", "--- a/file\n+++ b/file\n@@ -1 +1 @@\n--- comment\n+++ comment\n", 1, 1},
-		{"colored comment edits", colored, 1, 2},
-		{"repeated SGR", "\x1b[m\x1b[1m@@ -1 +1 @@\n\x1b[;31m\x1b[22m-old\n\x1b[0m\x1b[38;5;42m+new\n", 1, 1},
-		{"non-SGR prefix", "@@ -1 +1 @@\n\x1b[2K-ignored\n\x1b[31+ignored\n", 0, 0},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			added, removed := lineCounts(tt.body)
-			if added != tt.added || removed != tt.removed {
-				t.Errorf("lineCounts(%q) = +%d -%d, want +%d -%d", tt.body, added, removed, tt.added, tt.removed)
-			}
-		})
 	}
 }
 
