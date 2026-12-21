@@ -10,8 +10,8 @@ const VimPlugVersion = "0.15.0"
 const VimPlugCommit = "4c4e56b5f7384369927a075804b6a17de7644edd"
 
 // renovate: datasource=github-tags depName=jorgebucaran/fisher
-const FisherVersion = "4.4.8"
-const FisherCommit = "a04308be92daa6cfecdbb0ca58b1e8508664cff2"
+const FisherVersion = "5.0.0"
+const FisherCommit = "1e440bf2e12e171dc8a33c27839faa2b81180bd1"
 
 // VimPlugURL is the pinned vim-plug script.
 var VimPlugURL = "https://raw.githubusercontent.com/junegunn/vim-plug/" + VimPlugCommit + "/plug.vim"
