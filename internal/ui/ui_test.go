@@ -1,8 +1,8 @@
 package ui
 
 import (
-	"context"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -17,7 +17,7 @@ func newUI(t *testing.T, tty, noColor, verbose bool) (*UI, *envtest.Env) {
 	e := envtest.New(t)
 	e.StdoutTTY, e.StderrTTY, e.NoColor = tty, tty, noColor
 	u := New(e.Env, "/repo", verbose)
-	u.FrameInterval = time.Millisecond
+	u.frameInterval = time.Millisecond
 	return u, e
 }
 
@@ -48,19 +48,12 @@ func TestStatusColor(t *testing.T) {
 			u, e := newUI(t, true, false, false)
 			u.Status(tt.kind, "detail")
 			want := "\x1b[38;5;" + tt.color + "m" + tt.marker + "\x1b[0m " +
-				padRight(string(tt.kind), 8) + " \x1b[38;5;244mdetail\x1b[0m\n"
+				fmt.Sprintf("%-8s", tt.kind) + " \x1b[38;5;244mdetail\x1b[0m\n"
 			if got := e.Out.String(); got != want {
 				t.Errorf("got %q, want %q", got, want)
 			}
 		})
 	}
-}
-
-func padRight(s string, n int) string {
-	for len(s) < n {
-		s += " "
-	}
-	return s
 }
 
 func TestNoColorDisablesStyling(t *testing.T) {
@@ -96,9 +89,6 @@ func TestHyperlink(t *testing.T) {
 	u, _ := newUI(t, true, false, false)
 	if got, want := u.Hyperlink("https://x/c/1", "1"), "\x1b]8;;https://x/c/1\x1b\\1\x1b]8;;\x1b\\"; got != want {
 		t.Errorf("got %q, want %q", got, want)
-	}
-	if got := u.Hyperlink("", "1"); got != "1" {
-		t.Errorf("empty url: %q", got)
 	}
 	u, _ = newUI(t, false, false, false)
 	if got := u.Hyperlink("https://x", "1"); got != "1" {
@@ -183,7 +173,7 @@ func TestSpinCmd(t *testing.T) {
 		_, _ = io.WriteString(c.Stdout, "bundled\n")
 		return nil
 	})
-	if err := u.SpinCmd(context.Background(), "homebrew", env.Cmd{Name: "brew", Args: []string{"bundle"}}); err != nil {
+	if err := u.SpinCmd(t.Context(), "homebrew", env.Cmd{Name: "brew", Args: []string{"bundle"}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := e.Fake.Lines(); len(got) != 1 || got[0] != "brew bundle" {

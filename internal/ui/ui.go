@@ -32,8 +32,7 @@ type UI struct {
 	Dir     string // dotfiles directory, shortened to a relative path in details
 	Verbose bool   // run commands directly instead of behind a spinner
 
-	// FrameInterval is how often the spinner redraws; zero means 100ms.
-	FrameInterval time.Duration
+	frameInterval time.Duration // spinner redraw interval, defaults to 100ms
 }
 
 // New returns a UI for e.
@@ -104,7 +103,7 @@ func (u *UI) Err(msg string) {
 
 // Hyperlink returns a clickable link for terminals, or plain text otherwise.
 func (u *UI) Hyperlink(url, text string) string {
-	if url == "" || !u.Color() {
+	if !u.Color() {
 		return text
 	}
 	return "\x1b]8;;" + url + "\x1b\\" + text + "\x1b]8;;\x1b\\"
@@ -147,7 +146,7 @@ var frames = []string{"⣾", "⣽", "⣻", "⢿", "⡿", "⣟", "⣯", "⣷"}
 
 // spinner draws frames until stop is called, then clears the line.
 func (u *UI) spinner(title string) (stop func()) {
-	interval := cmp.Or(u.FrameInterval, 100*time.Millisecond)
+	interval := cmp.Or(u.frameInterval, 100*time.Millisecond)
 	done := make(chan struct{})
 	var wg sync.WaitGroup
 	wg.Go(func() {

@@ -68,24 +68,23 @@ func (p applyPlan) entries(home string) ([]entry, error) {
 	for _, c := range p.changes {
 		e := entry{Kind: c.kind(), Action: c.action.String(), Src: c.src, Dst: c.dst, Reason: c.reason}
 		if c.action != keep {
-			var diff strings.Builder
-			if err := writeChange(&diff, home, c, options); err != nil {
+			var body strings.Builder
+			if err := writeChange(&body, home, c, options); err != nil {
 				return nil, err
 			}
-			e.Diff = diff.String()
+			e.Diff = body.String()
 		}
 		if c.reason == reasonModified {
-			added, removed := lineCounts(e.Diff)
-			e.Added, e.Removed = &added, &removed
+			e.Added, e.Removed = new(c.added), new(c.removed)
 		}
 		entries = append(entries, e)
 	}
 	for _, f := range p.stale {
-		var diff strings.Builder
-		if err := writeRemoval(&diff, home, f, options); err != nil {
+		var body strings.Builder
+		if err := writeRemoval(&body, home, f, options); err != nil {
 			return nil, err
 		}
-		entries = append(entries, entry{Kind: "remove", Action: "remove", Dst: f.rel, Diff: diff.String()})
+		entries = append(entries, entry{Kind: "remove", Action: "remove", Dst: f.rel, Diff: body.String()})
 	}
 	return entries, nil
 }
@@ -98,21 +97,12 @@ func writeDiff(w io.Writer, home string, planned applyPlan, options []textdiff.O
 		if c.action == keep {
 			continue
 		}
-		var body strings.Builder
-		if err := writeChange(&body, home, c, options); err != nil {
-			return err
-		}
 		if c.action == conflict {
-			reason := c.reason
-			if reason == reasonModified {
-				added, removed := lineCounts(body.String())
-				reason += fmt.Sprintf(", +%d -%d", added, removed)
-			}
-			fmt.Fprintf(out, "Conflict: %s (%s)\n", c.dst, reason)
+			fmt.Fprintf(out, "Conflict: %s (%s)\n", c.dst, withCounts(c.reason, c.added, c.removed))
 		} else if c.merged != nil {
 			fmt.Fprintf(out, "Merge: %s\n", c.dst)
 		}
-		if _, err := out.WriteString(body.String()); err != nil {
+		if err := writeChange(out, home, c, options); err != nil {
 			return err
 		}
 	}
@@ -129,32 +119,6 @@ func writeDiff(w io.Writer, home string, planned applyPlan, options []textdiff.O
 			countNoun(len(planned.stale), "remove"), countNoun(counts[conflict], "conflict"))
 	}
 	return out.Flush()
-}
-
-func lineCounts(body string) (added, removed int) {
-	inHunk := false
-	for line := range strings.SplitSeq(body, "\n") {
-		// Terminal colors can precede a hunk header or changed line.
-		for strings.HasPrefix(line, "\x1b[") {
-			i := 2
-			for i < len(line) && (line[i] >= '0' && line[i] <= '9' || line[i] == ';') {
-				i++
-			}
-			if i == len(line) || line[i] != 'm' {
-				break
-			}
-			line = line[i+1:]
-		}
-		switch {
-		case strings.HasPrefix(line, "@@ "):
-			inHunk = true
-		case inHunk && strings.HasPrefix(line, "+"):
-			added++
-		case inHunk && strings.HasPrefix(line, "-"):
-			removed++
-		}
-	}
-	return added, removed
 }
 
 func writeChange(w io.Writer, home string, c change, options []textdiff.Option) error {
@@ -183,7 +147,7 @@ func (c change) kind() string {
 
 func writeMergedDiff(w io.Writer, c change, options []textdiff.Option) error {
 	m := c.merged
-	old, next, err := m.diffContents()
+	old, next, err := m.encodeKeys()
 	if err != nil {
 		return fmt.Errorf("diff %s: %w", c.dst, err)
 	}

@@ -85,6 +85,12 @@ skills:
 			want: "skills: [{name: a}]\n",
 		},
 		{
+			name: "merged YAML keys replace live keys",
+			repo: "<<: {profiles: null, active_profiles: []}\n",
+			live: new("active_profiles: [dev]\nprofiles: {dev: {}}\n"),
+			want: "active_profiles: []\nprofiles: null\n",
+		},
+		{
 			name: "empty repo keys replace live keys",
 			repo: "active_profiles: []\nprofiles: null\n",
 			live: new("active_profiles: [dev]\nprofiles: {dev: {}}\n"),
@@ -254,6 +260,12 @@ func TestPreviewSageRejectsInvalidSkills(t *testing.T) {
 		{
 			name:    "multiple repo YAML documents",
 			repo:    valid + "---\nactive_profiles: [dev]\n",
+			live:    valid,
+			wantErr: "repo.yaml: multiple YAML documents not supported",
+		},
+		{
+			name:    "null-tagged trailing document with content",
+			repo:    valid + "---\n!!null [ignored]\n",
 			live:    valid,
 			wantErr: "repo.yaml: multiple YAML documents not supported",
 		},

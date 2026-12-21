@@ -43,15 +43,15 @@ func serveFunc(t *testing.T, url *string, h http.HandlerFunc) {
 	t.Cleanup(func() { *url = old; srv.Close() })
 }
 
-func newUI(t *testing.T, verbose bool) (*ui.UI, *envtest.Env) {
+func newUI(t *testing.T) (*ui.UI, *envtest.Env) {
 	t.Helper()
 	e := envtest.New(t)
-	return ui.New(e.Env, t.TempDir(), verbose), e
+	return ui.New(e.Env, t.TempDir(), false), e
 }
 
 func TestRequire(t *testing.T) {
 	t.Parallel()
-	u, e := newUI(t, false)
+	u, e := newUI(t)
 	e.Fake.Succeed("have")
 	if err := require(u, "have"); err != nil {
 		t.Fatal(err)
@@ -64,11 +64,11 @@ func TestRequire(t *testing.T) {
 
 func TestBrewBundlesWithoutLockfile(t *testing.T) {
 	t.Parallel()
-	u, e := newUI(t, false)
+	u, e := newUI(t)
 	var got env.Cmd
 	e.Fake.Handle("brew", func(c env.Cmd) error { got = c; return nil })
 
-	if err := Brew(context.Background(), u); err != nil {
+	if err := Brew(t.Context(), u); err != nil {
 		t.Fatal(err)
 	}
 	want := "brew bundle --file " + u.Dir + "/config/homebrew/Brewfile"
@@ -84,7 +84,7 @@ func TestBrewBundlesWithoutLockfile(t *testing.T) {
 }
 
 func TestFisherRunsPinnedScript(t *testing.T) {
-	u, e := newUI(t, false)
+	u, e := newUI(t)
 	write(t, filepath.Join(e.Home, ".config", "fish", "fish_plugins"), "")
 	var path string
 	serveFunc(t, &FisherBaseURL, func(w http.ResponseWriter, r *http.Request) {
@@ -96,7 +96,7 @@ func TestFisherRunsPinnedScript(t *testing.T) {
 	var stdin []byte
 	e.Fake.Handle("fish", func(c env.Cmd) error { stdin, _ = io.ReadAll(c.Stdin); return nil })
 
-	if err := Fisher(context.Background(), u); err != nil {
+	if err := Fisher(t.Context(), u); err != nil {
 		t.Fatal(err)
 	}
 	wantLines := []string{"fish -c source - && fisher update"}
@@ -116,14 +116,12 @@ func TestFisherRunsPinnedScript(t *testing.T) {
 
 func TestFisherInstallsFishWhenMissing(t *testing.T) {
 	serve(t, &FisherBaseURL, fisherScript)
-	u, e := newUI(t, false)
+	u, e := newUI(t)
 	write(t, filepath.Join(e.Home, ".config", "fish", "fish_plugins"), "")
-	for _, c := range []string{"curl", "git"} {
-		e.Fake.Succeed(c)
-	}
+	e.Fake.Succeed("curl")
 	e.Fake.Handle("brew", func(env.Cmd) error { e.Fake.Succeed("fish"); return nil })
 
-	if err := Fisher(context.Background(), u); err != nil {
+	if err := Fisher(t.Context(), u); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"brew install fish", "fish -c source - && fisher update"}
@@ -134,13 +132,13 @@ func TestFisherInstallsFishWhenMissing(t *testing.T) {
 
 func TestFisherDownloadFailureSkipsFish(t *testing.T) {
 	serveFunc(t, &FisherBaseURL, func(w http.ResponseWriter, _ *http.Request) { http.NotFound(w, nil) })
-	u, e := newUI(t, false)
+	u, e := newUI(t)
 	write(t, filepath.Join(e.Home, ".config", "fish", "fish_plugins"), "")
-	for _, c := range []string{"brew", "curl", "git", "fish"} {
+	for _, c := range []string{"brew", "curl", "fish"} {
 		e.Fake.Succeed(c)
 	}
 
-	err := Fisher(context.Background(), u)
+	err := Fisher(t.Context(), u)
 	if err == nil || !strings.Contains(err.Error(), "404") {
 		t.Fatalf("err = %v", err)
 	}
@@ -151,7 +149,7 @@ func TestFisherDownloadFailureSkipsFish(t *testing.T) {
 	}
 }
 
-func TestFisherAndVimFailBeforeLink(t *testing.T) {
+func TestFisherAndVimFailBeforeApply(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name string
@@ -163,11 +161,11 @@ func TestFisherAndVimFailBeforeLink(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			u, e := newUI(t, false)
-			for _, c := range []string{"brew", "curl", "git", "fish", "vim"} {
+			u, e := newUI(t)
+			for _, c := range []string{"brew", "curl", "fish", "vim"} {
 				e.Fake.Succeed(c)
 			}
-			err := tc.step(context.Background(), u)
+			err := tc.step(t.Context(), u)
 			if err == nil || err.Error() != tc.want {
 				t.Fatalf("err = %v, want %q", err, tc.want)
 			}
@@ -180,33 +178,30 @@ func TestVimOutput(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		fail bool
-		show bool
 	}{
-		{"hidden on success", false, false},
-		{"shown on failure", true, true},
+		{"hidden on success", false},
+		{"shown on failure", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			u, e := newUI(t, false)
+			u, e := newUI(t)
 			write(t, filepath.Join(e.Home, ".vim", "vimrc"), "")
 			var stdin []byte
 			e.Fake.Handle("vim", func(c env.Cmd) error {
-				if !tc.fail {
-					stdin, _ = io.ReadAll(c.Stdin)
-				}
+				stdin, _ = io.ReadAll(c.Stdin)
 				_, _ = c.Stdout.Write([]byte("vim-output\n"))
 				if tc.fail {
-					return os.ErrInvalid
+					return envtest.ExitError{Name: "vim", Code: 1}
 				}
 				return nil
 			})
 
-			err := Vim(context.Background(), u)
+			err := Vim(t.Context(), u)
 			if (err != nil) != tc.fail {
 				t.Fatalf("err = %v", err)
 			}
 			all := e.Out.String() + e.ErrOut.String()
-			if got := strings.Contains(all, "vim-output"); got != tc.show {
-				t.Fatalf("output shown = %v, want %v\n%s", got, tc.show, all)
+			if got := strings.Contains(all, "vim-output"); got != tc.fail {
+				t.Fatalf("output shown = %v, want %v\n%s", got, tc.fail, all)
 			}
 			if !tc.fail {
 				if string(stdin) != "\n\n" {
@@ -226,13 +221,13 @@ func TestVimOutput(t *testing.T) {
 
 func TestVimAlsoUpdatesNvim(t *testing.T) {
 	serve(t, &VimPlugURL, "\" plug")
-	u, e := newUI(t, false)
+	u, e := newUI(t)
 	write(t, filepath.Join(e.Home, ".config", "nvim", "init.lua"), "")
 	write(t, filepath.Join(e.Home, ".vim", "vimrc"), "")
 	e.Fake.Succeed("vim")
 	e.Fake.Succeed("nvim")
 
-	if err := Vim(context.Background(), u); err != nil {
+	if err := Vim(t.Context(), u); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"vim +PlugUpdate +PlugClean! +qall", "nvim --headless +lua vim.pack.update(nil, {force = true}) +qall"}
@@ -241,14 +236,14 @@ func TestVimAlsoUpdatesNvim(t *testing.T) {
 	}
 }
 
-func TestVimNvimNeedsLink(t *testing.T) {
+func TestNvimNeedsApply(t *testing.T) {
 	serve(t, &VimPlugURL, "\" plug")
-	u, e := newUI(t, false)
+	u, e := newUI(t)
 	write(t, filepath.Join(e.Home, ".vim", "vimrc"), "")
 	e.Fake.Succeed("vim")
 	e.Fake.Succeed("nvim")
 
-	err := Vim(context.Background(), u)
+	err := Vim(t.Context(), u)
 	if want := "~/.config/nvim/init.lua not found; run 'dot apply' first"; err == nil || err.Error() != want {
 		t.Fatalf("err = %v, want %q", err, want)
 	}

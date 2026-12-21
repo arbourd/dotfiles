@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/arbourd/dotfiles/internal/env/envtest"
@@ -15,21 +14,18 @@ import (
 )
 
 type recorder struct {
-	mu      sync.Mutex
 	ran     []string
 	verbose []bool // u.Verbose seen by each step
-	fail    string // the step that fails, as "cmd name"
+	fail    string
 }
 
-func (r *recorder) targets(cmd string, ns ...string) []Target {
+func (r *recorder) targets(ns ...string) []Target {
 	var ts []Target
 	for _, n := range ns {
 		ts = append(ts, Target{Name: n, Desc: n + " things", Run: func(_ context.Context, u *ui.UI) error {
-			r.mu.Lock()
-			defer r.mu.Unlock()
-			r.ran = append(r.ran, cmd+" "+n)
+			r.ran = append(r.ran, n)
 			r.verbose = append(r.verbose, u.Verbose)
-			if r.fail == cmd+" "+n {
+			if r.fail == n {
 				return errors.New(n + " failed")
 			}
 			return nil
@@ -42,10 +38,8 @@ func runDot(t *testing.T, r *recorder, args ...string) (int, *envtest.Env) {
 	t.Helper()
 	e := envtest.New(t)
 	e.DotDir = t.TempDir()
-	ts := Targets{
-		Install: r.targets("install", "brew", "defaults", "fisher", "plugins", "rex", "vim"),
-	}
-	return run(context.Background(), e.Env, "1.2.3", "abc123", ts, args), e
+	ts := r.targets("brew", "defaults", "fisher", "plugins", "rex", "vim")
+	return run(t.Context(), e.Env, "1.2.3", "abc123", ts, args), e
 }
 
 func TestStepOrder(t *testing.T) {
@@ -54,8 +48,8 @@ func TestStepOrder(t *testing.T) {
 		args []string
 		want []string
 	}{
-		{[]string{"install"}, []string{"install brew", "install defaults", "install fisher", "install plugins", "install rex", "install vim"}},
-		{[]string{"install", "vim", "brew"}, []string{"install vim", "install brew"}},
+		{[]string{"install"}, []string{"brew", "defaults", "fisher", "plugins", "rex", "vim"}},
+		{[]string{"install", "vim", "brew"}, []string{"vim", "brew"}},
 	}
 	for _, tt := range tests {
 		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
@@ -77,7 +71,7 @@ func TestInstallPlugins(t *testing.T) {
 	e.DotDir = t.TempDir()
 	e.Fake.Succeed("claude")
 	e.Fake.Succeed("codex")
-	if code := run(t.Context(), e.Env, "1.2.3", "abc123", DefaultTargets(), []string{"install", "plugins"}); code != 0 {
+	if code := run(t.Context(), e.Env, "1.2.3", "abc123", installTargets(), []string{"install", "plugins"}); code != 0 {
 		t.Fatalf("exit %d: %s", code, e.ErrOut)
 	}
 	want := []string{"claude plugin marketplace update", "codex plugin marketplace upgrade"}
@@ -108,12 +102,12 @@ func TestTargetsValidatedBeforeAnyRun(t *testing.T) {
 
 func TestStepFailureStopsAndExits1(t *testing.T) {
 	t.Parallel()
-	r := &recorder{fail: "install defaults"}
+	r := &recorder{fail: "defaults"}
 	code, e := runDot(t, r, "install")
 	if code != 1 {
 		t.Fatalf("exit %d, want 1", code)
 	}
-	if want := []string{"install brew", "install defaults"}; !slices.Equal(r.ran, want) {
+	if want := []string{"brew", "defaults"}; !slices.Equal(r.ran, want) {
 		t.Errorf("ran %v, want %v", r.ran, want)
 	}
 	if got := e.ErrOut.String(); got != "error: defaults failed\n" {
@@ -156,14 +150,16 @@ func TestVerboseFlag(t *testing.T) {
 	if code, e := runDot(t, r, args...); code != 0 {
 		t.Errorf("%q: exit %d: %s", args, code, e.ErrOut)
 	}
-	if !slices.Equal(r.ran, []string{"install rex"}) {
+	if !slices.Equal(r.ran, []string{"rex"}) {
 		t.Errorf("%q: ran %v", args, r.ran)
 	}
 	if !slices.Equal(r.verbose, []bool{true}) {
 		t.Errorf("%q: step saw verbose %v, want true", args, r.verbose)
 	}
 	r = &recorder{}
-	runDot(t, r, "install", "rex")
+	if code, e := runDot(t, r, "install", "rex"); code != 0 {
+		t.Errorf("without -v: exit %d: %s", code, e.ErrOut)
+	}
 	if !slices.Equal(r.verbose, []bool{false}) {
 		t.Errorf("without -v: step saw verbose %v, want false", r.verbose)
 	}
@@ -175,7 +171,7 @@ func TestSourceCommandsReportMissingDotDir(t *testing.T) {
 		r := &recorder{}
 		e := envtest.New(t)
 		e.DotDir = e.Home + "/missing"
-		code := run(context.Background(), e.Env, "1.2.3", "abc123", Targets{Install: r.targets("install", "brew")}, []string{cmd})
+		code := run(t.Context(), e.Env, "1.2.3", "abc123", r.targets("brew"), []string{cmd})
 		if code != 1 || !strings.Contains(e.ErrOut.String(), "DOT_DIR "+e.DotDir+" not found") {
 			t.Errorf("%s: exit %d, stderr %q", cmd, code, e.ErrOut)
 		}
@@ -212,8 +208,8 @@ func TestCompletionOffersUntypedTargets(t *testing.T) {
 	}
 }
 
-// Pins the default install dispatch order.
-func TestDefaultTargetsOrder(t *testing.T) {
+// Later targets depend on packages installed by Homebrew.
+func TestInstallTargetsOrder(t *testing.T) {
 	t.Parallel()
 	names := func(ts []Target) []string {
 		var out []string
@@ -222,8 +218,7 @@ func TestDefaultTargetsOrder(t *testing.T) {
 		}
 		return out
 	}
-	d := DefaultTargets()
-	if got, want := names(d.Install), []string{"brew", "defaults", "fisher", "plugins", "rex", "vim"}; !slices.Equal(got, want) {
+	if got, want := names(installTargets()), []string{"brew", "defaults", "fisher", "plugins", "rex", "vim"}; !slices.Equal(got, want) {
 		t.Errorf("install targets = %v, want %v", got, want)
 	}
 }
@@ -248,7 +243,7 @@ func TestCIInstallTargetsMatchDefaults(t *testing.T) {
 	got = slices.Compact(got)
 
 	var want []string
-	for _, target := range DefaultTargets().Install {
+	for _, target := range installTargets() {
 		// Marketplace commands use fake tools so CI does not update real marketplaces.
 		if target.Name != "plugins" {
 			want = append(want, target.Name)

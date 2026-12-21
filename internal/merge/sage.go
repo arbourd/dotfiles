@@ -1,10 +1,8 @@
 package merge
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -46,11 +44,14 @@ type sageProfile struct {
 // PreviewSage computes the Sage manifest merge. A missing live file is empty.
 // Repository keys replace live keys, except skills, which merge by name.
 func PreviewSage(f FilePreview) (FilePreview, error) {
-	liveMap, err := readSageManifest(f.LivePath, true)
+	liveMap, err := readSageManifest(f.LivePath)
+	if errors.Is(err, fs.ErrNotExist) {
+		liveMap, err = map[string]any{}, nil
+	}
 	if err != nil {
 		return f, err
 	}
-	repoMap, err := readSageManifest(f.RepoPath, false)
+	repoMap, err := readSageManifest(f.RepoPath)
 	if err != nil {
 		return f, err
 	}
@@ -69,47 +70,53 @@ func PreviewSage(f FilePreview) (FilePreview, error) {
 	return f, nil
 }
 
-func readSageManifest(path string, missingOK bool) (map[string]any, error) {
+func readSageManifest(path string) (map[string]any, error) {
 	data, err := os.ReadFile(path)
-	if missingOK && errors.Is(err, fs.ErrNotExist) {
-		return map[string]any{}, nil
-	}
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", path, err)
 	}
-	var manifest sageManifest
-	dec := yaml.NewDecoder(bytes.NewReader(data))
-	dec.KnownFields(true)
-	if err := dec.Decode(&manifest); errors.Is(err, io.EOF) {
-		return map[string]any{}, nil
-	} else if err != nil {
+	m, err := decodeSageManifest(data)
+	if err != nil {
 		return nil, fmt.Errorf("decode %s: %w", path, err)
 	}
-	var extra any
-	switch err := dec.Decode(&extra); {
-	case errors.Is(err, io.EOF):
-	case err != nil:
-		return nil, fmt.Errorf("decode %s: %w", path, err)
-	case extra == nil:
-		// Sage accepts one empty trailing document.
-		if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
-			return nil, fmt.Errorf("decode %s: multiple YAML documents not supported", path)
+	return m, nil
+}
+
+// decodeSageManifest uses Sage's field types so refs such as 00123 stay strings.
+func decodeSageManifest(data []byte) (map[string]any, error) {
+	var docs []yaml.Node
+	if err := yaml.Load(data, &docs, yaml.WithAllDocuments()); err != nil {
+		return nil, err
+	}
+	// Sage accepts one empty trailing document.
+	if len(docs) == 2 {
+		var extra any
+		if err := docs[1].Decode(&extra); err == nil && extra == nil {
+			docs = docs[:1]
 		}
-	default:
-		return nil, fmt.Errorf("decode %s: multiple YAML documents not supported", path)
 	}
-	// Keep explicit null top-level keys, which the typed manifest omits.
-	var keys map[string]yaml.Node
-	if err := yaml.Unmarshal(data, &keys); err != nil {
-		return nil, fmt.Errorf("decode %s: %w", path, err)
+	if len(docs) > 1 {
+		return nil, errors.New("multiple YAML documents not supported")
+	}
+	m := make(map[string]any)
+	if len(docs) == 0 {
+		return m, nil
+	}
+	var manifest sageManifest
+	if err := docs[0].Load(&manifest, yaml.WithKnownFields()); err != nil {
+		return nil, err
 	}
 	encoded, err := yaml.Marshal(&manifest)
 	if err != nil {
-		return nil, fmt.Errorf("encode %s: %w", path, err)
+		return nil, err
 	}
-	m := make(map[string]any)
 	if err := yaml.Unmarshal(encoded, &m); err != nil {
-		return nil, fmt.Errorf("decode %s: %w", path, err)
+		return nil, err
+	}
+	// Recover null keys from the decoded YAML mapping, including inherited keys.
+	var keys map[string]yaml.Node
+	if err := docs[0].Load(&keys); err != nil {
+		return nil, err
 	}
 	for key := range keys {
 		if _, ok := m[key]; !ok {
@@ -118,7 +125,7 @@ func readSageManifest(path string, missingOK bool) (map[string]any, error) {
 	}
 	skills, _ := m["skills"].([]any)
 	if err := validateSkillNames(skills); err != nil {
-		return nil, fmt.Errorf("decode %s: %w", path, err)
+		return nil, err
 	}
 	return m, nil
 }

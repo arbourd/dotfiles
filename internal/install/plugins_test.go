@@ -22,7 +22,7 @@ func TestPlugins(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Setenv("GIT_CONFIG_COUNT", "1")
-			u, e := newUI(t, false)
+			u, e := newUI(t)
 			if tt.claude {
 				e.Fake.Succeed("claude")
 			}

@@ -1,7 +1,6 @@
 package merge
 
 import (
-	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -48,10 +47,7 @@ func TestParseJSONCKeepsInput(t *testing.T) {
 func TestParseJSONCInvalid(t *testing.T) {
 	t.Parallel()
 	_, err := parseJSONC([]byte("{\n  /* unterminated\n}"))
-	if _, ok := errors.AsType[*parseError](err); !ok {
-		t.Fatalf("err = %v, want a *parseError", err)
-	}
-	if !strings.HasPrefix(err.Error(), "parse JSONC: ") {
+	if err == nil || !strings.HasPrefix(err.Error(), "parse JSONC: ") {
 		t.Errorf("err = %q", err)
 	}
 }

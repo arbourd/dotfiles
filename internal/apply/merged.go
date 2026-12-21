@@ -145,8 +145,8 @@ func (group *mergeGroup) noticeValues(value any) map[string]any {
 	return values
 }
 
-// diffContents encodes the live and merged values at the key paths that the source sets.
-func (m *mergedFile) diffContents() ([]byte, []byte, error) {
+// encodeKeys encodes the live and merged values at the key paths that the source sets.
+func (m *mergedFile) encodeKeys() ([]byte, []byte, error) {
 	repo, _ := m.Repo.(map[string]any)
 	merged, _ := m.Merged.(map[string]any)
 	// Show the whole live value when the merge replaces it with an object.

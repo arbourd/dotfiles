@@ -10,32 +10,21 @@ import (
 	"github.com/arbourd/dotfiles/internal/ui"
 )
 
-// Step is the work performed by an install target.
-type Step func(ctx context.Context, u *ui.UI) error
-
 // Target is a named install step.
 type Target struct {
 	Name string
 	Desc string
-	Run  Step
+	Run  func(ctx context.Context, u *ui.UI) error
 }
 
-// Targets lists a command's targets in their default run order.
-type Targets struct {
-	Install []Target
-}
-
-// DefaultTargets returns the real install steps.
-func DefaultTargets() Targets {
-	return Targets{
-		Install: []Target{
-			{"brew", "installs homebrew packages", install.Brew},
-			{"defaults", "installs macos defaults", install.Defaults},
-			{"fisher", "installs fisher packages", install.Fisher},
-			{"plugins", "updates Claude Code and Codex plugin marketplaces", install.Plugins},
-			{"rex", "installs Rex.app preferences from config/rex/defaults.sh", install.Rex},
-			{"vim", "installs vim and neovim plugins (neovim when installed)", install.Vim},
-		},
+func installTargets() []Target {
+	return []Target{
+		{"brew", "installs homebrew packages", install.Brew},
+		{"defaults", "installs macos defaults", install.Defaults},
+		{"fisher", "installs fisher packages", install.Fisher},
+		{"plugins", "updates Claude Code and Codex plugin marketplaces", install.Plugins},
+		{"rex", "installs Rex.app preferences from config/rex/defaults.sh", install.Rex},
+		{"vim", "installs vim and neovim plugins (neovim when installed)", install.Vim},
 	}
 }
 
