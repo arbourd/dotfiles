@@ -1,5 +1,7 @@
 // source: https://code.claude.com/docs/en/settings-reference#settings-index
 {
+  // Default: true.
+  "autoMemoryEnabled": false,
   // Default: unset.
   "disableAgentView": true,
   // Default: unset.
