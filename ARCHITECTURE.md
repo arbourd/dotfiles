@@ -26,7 +26,7 @@ Apply uses atomic writes, so a failed write leaves the old file in place. It als
 
 Apply and the audit preview use the file list in `internal/apply/files.go`. A missing live file counts as empty.
 
-Claude uses JSON Merge Patch (RFC 7396). The patch preserves omitted live keys and deletes keys set to `null`. Codex merges nested tables and keeps live keys that the repository omits.
+Antigravity and Claude use JSON Merge Patch (RFC 7396). The patch preserves omitted live keys and deletes keys set to `null`. Codex merges nested tables and keeps live keys that the repository omits.
 
 Sage replaces matching top-level keys and preserves omitted live keys. It merges the `skills` list by name and keeps live-only skills. A repository skill replaces the live skill with the same name. It keeps the live skill's profile list if the repository omits that list. An empty profile list clears it.
 
@@ -40,7 +40,7 @@ A parse error in a merge stops apply before any writes. If apply changes plugin 
 
 Both formats use the same plan for copies, merges, and removals. Both render changes as a unified diff, a patch format with file headers and changed lines. Copy creates use `/dev/null` as the old path. Removals use it as the new path. If an existing regular file has different permissions from the desired mode, the diff adds a `mode` line before the file headers. For a merged symlink, the diff adds a replacement line before the file headers. These lines appear even when the content matches.
 
-Merge diffs show key paths that the repository sets, including keys that a Claude patch deletes with `null`. The diff shows the full live value when the merge replaces it. Both sides use the same encoder.
+Merge diffs show key paths that the repository sets, including keys that a JSON patch deletes with `null`. The diff shows the full live value when the merge replaces it. Both sides use the same encoder.
 
 Apply and diff report conflict reasons for modified files, directories, symlinks, and other file types. For modified conflicts, they count the lines that the patch adds and removes. The patch goes from the live file to the source, so apply swaps the counts to report local edits.
 
@@ -62,7 +62,7 @@ JSON output uses plain text for each diff and writes one array followed by a new
 
 JSON output replaces invalid UTF-8 bytes in diff text with U+FFFD.
 
-The dot-audit skill uses `cmd/merge-preview` to read the full repository, live, and merged values. The preview program reads `DOT_DIR` and `HOME` and accepts `claude`, `codex`, or `sage`. It shares the merge code with apply and writes its results to standard output.
+The dot-audit skill uses `cmd/merge-preview` to read the full repository, live, and merged values. The preview program reads `DOT_DIR` and `HOME` and accepts `antigravity`, `claude`, `codex`, or `sage`. It shares the merge code with apply and writes its results to standard output.
 
 ## Plugin marketplaces
 

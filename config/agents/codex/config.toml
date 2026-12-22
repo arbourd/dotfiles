@@ -4,6 +4,8 @@
 approval_policy = "on-request"
 # Default: "user"
 approvals_reviewer = "auto_review"
+# Default: unset
+model_verbosity = "low"
 # Default: "read-only"
 sandbox_mode = "workspace-write"
 

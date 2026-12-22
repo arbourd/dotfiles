@@ -58,8 +58,16 @@ const codexConfigPath = ".codex/config.toml"
 
 var mergedFiles = []mergeGroup{
 	{
+		id:      "antigravity",
+		preview: merge.PreviewJSON,
+		encode:  merge.EncodeJSON,
+		files: []file{
+			{"config/agents/antigravity/settings.jsonc", ".gemini/antigravity-cli/settings.json", 0o600},
+		},
+	},
+	{
 		id:         "claude",
-		preview:    merge.PreviewClaude,
+		preview:    merge.PreviewJSON,
 		encode:     merge.EncodeJSON,
 		noticeKeys: []string{"enabledPlugins", "extraKnownMarketplaces"},
 		notice:     pluginsNotice,

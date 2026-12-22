@@ -42,7 +42,7 @@ Skip test-only edits, internal refactors, and routine CI or Renovate maintenance
 
 ## AI agents
 
-The Antigravity `~/.gemini` paths come from Gemini CLI and remain unverified.
+The Antigravity `~/.gemini/GEMINI.md` path comes from Gemini CLI and remains unverified.
 
 Put global instructions in `config/agents/AGENTS.md` and project instructions in each project's `AGENTS.md`.
 
@@ -52,7 +52,7 @@ For configuration or skill drift audits, read [dot-audit](.agents/skills/dot-aud
 
 ### Agent configuration
 
-For Claude, Codex, or Sage configuration changes, preview the merge with `dot diff`.
+For Antigravity, Claude, Codex, or Sage configuration changes, preview the merge with `dot diff`.
 
 For Claude configuration, record only chosen values and note each default. Keep Claude hooks local because repository hook arrays replace live arrays for the same event.
 

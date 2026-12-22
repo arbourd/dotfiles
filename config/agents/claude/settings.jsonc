@@ -61,6 +61,8 @@
   "feedbackDrafts": "off",
   // Default: unset.
   "feedbackSurveyRate": 0,
+  // Default: "default".
+  "outputStyle": "Concise",
   // Default: true.
   "spinnerTipsEnabled": false,
   // Default: unset.
