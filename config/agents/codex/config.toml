@@ -49,7 +49,7 @@ ref = "v1.3.2"
 [marketplaces.simple-english]
 source_type = "git"
 source = "https://github.com/AminBlg/SimpleEnglish.git"
-ref = "v2.1.2"
+ref = "v3.0.1"
 
 [plugins."agent-skills@agent-skills"]
 enabled = true
