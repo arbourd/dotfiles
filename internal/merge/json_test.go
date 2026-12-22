@@ -51,7 +51,7 @@ func jsonOf(t *testing.T, data []byte) map[string]any {
 	return m
 }
 
-func TestPreviewClaude(t *testing.T) {
+func TestPreviewJSON(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name       string
@@ -90,7 +90,7 @@ func TestPreviewClaude(t *testing.T) {
 				{"settings.jsonc", setPath, tt.wantSet},
 				{"config.jsonc", configPath, tt.wantConfig},
 			} {
-				file, err := PreviewClaude(FilePreview{RepoPath: filepath.Join(dir, tc.repo), LivePath: tc.live})
+				file, err := PreviewJSON(FilePreview{RepoPath: filepath.Join(dir, tc.repo), LivePath: tc.live})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -102,7 +102,7 @@ func TestPreviewClaude(t *testing.T) {
 	}
 }
 
-func TestPreviewClaudeSharedMergeFixture(t *testing.T) {
+func TestPreviewJSONSharedMergeFixture(t *testing.T) {
 	t.Parallel()
 	fixture := filepath.Join("testdata", "claude-merge")
 	settings, err := os.ReadFile(filepath.Join(fixture, "settings.jsonc"))
@@ -116,7 +116,7 @@ func TestPreviewClaudeSharedMergeFixture(t *testing.T) {
 	dir, home := claudeFixture(t, map[string]string{"settings.jsonc": string(settings), "config.jsonc": "{}"})
 	setPath := filepath.Join(home, ".claude", "settings.json")
 	writeFile(t, setPath, string(live))
-	file, err := PreviewClaude(FilePreview{RepoPath: filepath.Join(dir, "settings.jsonc"), LivePath: setPath})
+	file, err := PreviewJSON(FilePreview{RepoPath: filepath.Join(dir, "settings.jsonc"), LivePath: setPath})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestPreviewClaudeSharedMergeFixture(t *testing.T) {
 	}
 }
 
-func TestPreviewClaudeFailures(t *testing.T) {
+func TestPreviewJSONFailures(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name         string
@@ -150,7 +150,7 @@ func TestPreviewClaudeFailures(t *testing.T) {
 			}
 			writeFile(t, live, tt.live)
 
-			_, err := PreviewClaude(FilePreview{RepoPath: repo, LivePath: live})
+			_, err := PreviewJSON(FilePreview{RepoPath: repo, LivePath: live})
 			wantPath := repo
 			if tt.wantLivePath {
 				wantPath = live

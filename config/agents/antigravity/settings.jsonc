@@ -1,0 +1,5 @@
+// source: https://antigravity.google/docs/cli/reference
+{
+  // Default: "medium".
+  "verbosity": "low"
+}

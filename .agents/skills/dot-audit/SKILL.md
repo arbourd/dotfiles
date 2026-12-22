@@ -28,7 +28,7 @@ Read the selected reference. Follow its procedure from the checkout root.
 
 ## Merge risks
 
-`dot apply` merges the Claude, Codex, and Sage configuration together.
+`dot apply` merges the Antigravity, Claude, Codex, and Sage configuration together.
 Before you recommend it, run both `scripts/claude.nu` and `scripts/codex.nu`, even if the audit covers one app.
 Run `scripts/skills.nu` and compare matching live and repository skill entries for fields that the repository replaces.
 If you edited the repository configuration, rerun all three comparisons.

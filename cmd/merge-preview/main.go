@@ -1,4 +1,4 @@
-// Merge-preview prints Claude, Codex, and Sage merge previews as JSON for the dot-audit skill only.
+// Merge-preview prints Antigravity, Claude, Codex, and Sage merge previews as JSON for the dot-audit skill only.
 package main
 
 import (
@@ -17,7 +17,7 @@ func main() {
 	}
 }
 
-var errUsage = errors.New("usage: merge-preview claude|codex|sage")
+var errUsage = errors.New("usage: merge-preview antigravity|claude|codex|sage")
 
 func preview(args []string) error {
 	if len(args) != 1 {

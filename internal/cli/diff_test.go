@@ -59,10 +59,11 @@ func TestDiffJSON(t *testing.T) {
 	}
 
 	mergeSources := map[string]string{
-		".claude.json":          "config/agents/claude/config.jsonc",
-		".claude/settings.json": "config/agents/claude/settings.jsonc",
-		".codex/config.toml":    "config/agents/codex/config.toml",
-		".agents/sage.yaml":     "config/agents/sage.yaml",
+		".claude.json":                          "config/agents/claude/config.jsonc",
+		".claude/settings.json":                 "config/agents/claude/settings.jsonc",
+		".codex/config.toml":                    "config/agents/codex/config.toml",
+		".gemini/antigravity-cli/settings.json": "config/agents/antigravity/settings.jsonc",
+		".agents/sage.yaml":                     "config/agents/sage.yaml",
 	}
 	for _, entry := range entries {
 		dst := entry.Dst

@@ -19,7 +19,7 @@ dot apply
 dot install
 ```
 
-`dot apply` copies dotfiles and merges Claude Code, Codex, and Sage configuration. Repository values take precedence.
+`dot apply` copies dotfiles and merges Antigravity, Claude Code, Codex, and Sage configuration. Repository values take precedence.
 
 The default install runs its targets in alphabetical order. Run `dot install plugins` to update only the plugin marketplaces.
 

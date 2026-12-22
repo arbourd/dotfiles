@@ -7,8 +7,8 @@ import (
 	"os"
 )
 
-// PreviewClaude computes one JSON merge patch. A missing live file is {}.
-func PreviewClaude(f FilePreview) (FilePreview, error) {
+// PreviewJSON computes one JSON merge patch. A missing live file is {}.
+func PreviewJSON(f FilePreview) (FilePreview, error) {
 	repo, err := os.ReadFile(f.RepoPath)
 	if err != nil {
 		return f, err
