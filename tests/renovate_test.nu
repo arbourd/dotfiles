@@ -21,19 +21,26 @@ def renovate-matches [file: string]: nothing -> list<record> {
     $r.stdout | from json
 }
 
-@test
-def "renovate managers for vim and nvim match every pin" [] {
-    for file in ['config/vim/vimrc' 'config/nvim/init.lua'] {
-        let expected = open --raw ($DOTFILES | path join $file) | parse --regex '\b(?<digest>[0-9a-f]{40})\b' | get digest | sort
-        let actual = renovate-matches $file | get currentDigest | sort
-        assert equal $actual $expected $file
-    }
-    assert ('junegunn/vim-plug' in (renovate-matches 'config/vim/vimrc' | get depName))
-}
-
 def expected-pin [repo, ref]: nothing -> record {
     let field = if $ref =~ '^(?:[0-9a-f]{40}|[0-9a-f]{64})$' { 'currentDigest' } else { 'currentValue' }
     {depName: $repo} | insert $field $ref
+}
+
+@test
+def "renovate managers for vim and nvim match every pin" [] {
+    let vim_file = 'config/vim/vimrc'
+    let nvim_file = 'config/nvim/init.lua'
+    let vim_expected = open --raw ($DOTFILES | path join $vim_file) | parse --regex '\b(?<digest>[0-9a-f]{40})\b' | get digest | sort
+    let vim_actual = renovate-matches $vim_file
+    assert equal ($vim_actual | get currentDigest | sort) $vim_expected $vim_file
+    assert ('junegunn/vim-plug' in ($vim_actual | get depName))
+
+    let fields = [depName currentValue currentDigest]
+    let nvim_expected = open --raw ($DOTFILES | path join $nvim_file)
+        | parse --regex 'src = "https://github\.com/(?<repo>[^"]+)",\s*version = "(?<ref>[^"]+)"'
+        | each {|p| expected-pin $p.repo $p.ref } | select --optional ...$fields | sort
+    let nvim_actual = renovate-matches $nvim_file | select --optional ...$fields | sort
+    assert equal $nvim_actual $nvim_expected $nvim_file
 }
 
 @test

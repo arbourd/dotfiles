@@ -37,6 +37,15 @@
     },
     {
       "customType": "regex",
+      "description": "Neovim plugins pinned to a release",
+      "managerFilePatterns": ["config/nvim/init.lua"],
+      "matchStrings": [
+        "src = \"https://github\\.com/(?<depName>[\\w.-]+/[\\w.-]+)\",\\s*version = \"(?<currentValue>v[^\"]+)\""
+      ],
+      "datasourceTemplate": "github-tags"
+    },
+    {
+      "customType": "regex",
       "description": "Sage skills pinned to a release",
       "managerFilePatterns": ["config/agents/sage.yaml"],
       "matchStrings": [
@@ -128,7 +137,7 @@
     },
     {
       "matchFileNames": ["config/vim/vimrc", "config/nvim/init.lua"],
-      "matchDatasources": ["git-refs"],
+      "matchDatasources": ["git-refs", "github-tags"],
       "commitMessagePrefix": "vim:"
     }
   ],
