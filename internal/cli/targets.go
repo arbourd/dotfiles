@@ -22,7 +22,6 @@ func installTargets() []Target {
 		{"brew", "installs homebrew packages", install.Brew},
 		{"defaults", "installs macos defaults", install.Defaults},
 		{"rex", "installs Rex.app preferences from config/rex/defaults.sh", install.Rex},
-		{"vim", "installs vim and neovim plugins (neovim when installed)", install.Vim},
 	}
 }
 

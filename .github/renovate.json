@@ -9,13 +9,6 @@
   "customManagers": [
     {
       "customType": "regex",
-      "managerFilePatterns": ["internal/install/pins.go"],
-      "matchStrings": [
-        "// renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nconst \\w+ = \"(?<currentValue>[^\"]+)\"\\nconst \\w+ = \"(?<currentDigest>(?:[0-9a-f]{40}|[0-9a-f]{64}))\""
-      ]
-    },
-    {
-      "customType": "regex",
       "description": "Tool versions pinned in workflows",
       "managerFilePatterns": [".github/workflows/ci.yml", ".github/workflows/generate.yml"],
       "matchStrings": [
@@ -32,9 +25,10 @@
     },
     {
       "customType": "regex",
-      "description": "Vim and Neovim plugins pinned to a commit",
+      "description": "vim-plug and Vim and Neovim plugins pinned to a commit",
       "managerFilePatterns": ["config/vim/vimrc", "config/nvim/init.lua"],
       "matchStrings": [
+        "https://raw\\.githubusercontent\\.com/(?<depName>[\\w.-]+/[\\w.-]+)/(?<currentDigest>[0-9a-f]{40})/",
         "Plug '(?<depName>[\\w.-]+/[\\w.-]+)', \\{(?:'branch': '(?<currentValue>[^']+)', )?'commit': '(?<currentDigest>[0-9a-f]{40})'\\}",
         "src = \"https://github\\.com/(?<depName>[\\w.-]+/[\\w.-]+)\",\\s*version = \"(?<currentDigest>[0-9a-f]{40})\""
       ],
@@ -126,10 +120,6 @@
     {
       "matchFileNames": [".github/workflows/**"],
       "commitMessagePrefix": "ci:"
-    },
-    {
-      "matchFileNames": ["internal/install/pins.go"],
-      "commitMessagePrefix": "dot:"
     },
     {
       "matchFileNames": ["config/sh/fish_plugins"],

@@ -42,9 +42,9 @@ var copies = []file{
 	{"config/lazygit/config.yml", "Library/Application Support/lazygit/config.yml", 0o644},
 	{"config/leaf/config.toml", ".config/leaf/config.toml", 0o644},
 	{"config/gpg/gpg-agent.conf", ".gnupg/gpg-agent.conf", 0o600},
-	{"config/nvim/init.lua", ".config/nvim/init.lua", 0o644},
+	{"config/nvim/init.lua", nvimConfigPath, 0o644},
 	{"config/ssh/config", ".ssh/config", 0o600},
-	{"config/vim/vimrc", ".vim/vimrc", 0o644},
+	{"config/vim/vimrc", vimrcPath, 0o644},
 	{"config/zed/settings.json", ".config/zed/settings.json", 0o644},
 	{"config/agents/claude/CLAUDE.md", ".claude/CLAUDE.md", 0o644},
 	{"config/agents/claude/statusline.nu", ".claude/statusline.nu", 0o644},
@@ -54,7 +54,11 @@ var copies = []file{
 	{"config/agents/AGENTS.md", ".pi/agent/AGENTS.md", 0o644},
 }
 
-const fishPluginsPath = ".config/fish/fish_plugins"
+const (
+	fishPluginsPath = ".config/fish/fish_plugins"
+	nvimConfigPath  = ".config/nvim/init.lua"
+	vimrcPath       = ".vim/vimrc"
+)
 
 const codexConfigPath = ".codex/config.toml"
 

@@ -1,4 +1,4 @@
--- Plugins (vim.pack clones missing ones on startup; `dot install vim` updates them)
+-- Plugins (vim.pack clones missing ones on startup; `:lua vim.pack.update()` updates them)
 vim.pack.add({
   {
     src = "https://github.com/navarasu/onedark.nvim",

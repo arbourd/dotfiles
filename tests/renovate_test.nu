@@ -22,14 +22,13 @@ def renovate-matches [file: string]: nothing -> list<record> {
 }
 
 @test
-def "renovate managers for internal/install/pins.go match every pin" [] {
-    let file = 'internal/install/pins.go'
-    let pins = open --raw ($DOTFILES | path join $file)
-    let version = $pins | parse --regex 'const VimPlugVersion = "(?<value>[^"]+)"' | get 0.value
-    let commit = $pins | parse --regex 'const VimPlugCommit = "(?<value>[0-9a-f]{40})"' | get 0.value
-    let expected = [{depName: junegunn/vim-plug, datasource: github-tags, currentValue: $version, currentDigest: $commit}]
-    let actual = renovate-matches $file | select depName datasource currentValue currentDigest
-    assert equal $actual $expected
+def "renovate managers for vim and nvim match every pin" [] {
+    for file in ['config/vim/vimrc' 'config/nvim/init.lua'] {
+        let expected = open --raw ($DOTFILES | path join $file) | parse --regex '\b(?<digest>[0-9a-f]{40})\b' | get digest | sort
+        let actual = renovate-matches $file | get currentDigest | sort
+        assert equal $actual $expected $file
+    }
+    assert ('junegunn/vim-plug' in (renovate-matches 'config/vim/vimrc' | get depName))
 }
 
 def expected-pin [repo, ref]: nothing -> record {
