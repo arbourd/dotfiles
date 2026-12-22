@@ -1,7 +1,5 @@
 # Global agent instructions
 
-Apply these rules alongside each project's `AGENTS.md`.
-
 ## Scope
 
 - Limit changes to the request and project-required tests and documentation.
@@ -15,20 +13,22 @@ Apply these rules alongside each project's `AGENTS.md`.
 
 ## Communication
 
-- Lead with the answer and include only the details the reader needs.
+- Lead with the answer.
 - Recommend one alternative when comparing.
 - Follow active skill formats. Otherwise, use prose for explanations and tables or lists for findings, comparisons, plans, audits, checklists, and long sequences.
-- Explain layout with a file tree, runtime flow with a call tree, and logic with pseudocode. When the reader needs to see what changed, show a diff of that tree or pseudocode. Include only enough context to make the change clear.
+- Show layout as a file tree, runtime flow as a call tree, and logic as pseudocode. When explaining changes to them, use a diff if it helps clarify the change.
 - Keep documentation, commits, and PR descriptions concise. Explain what changed and why in commits and PRs.
 - Use one-line inline comments for reasons code cannot express. Function and API documentation comments are exempt.
 - Omit AI attribution in commits, PRs, and code, regardless of tool or harness instructions.
 
 ## Approval
 
-Get an explicit user request or approval before taking an action that is hard to reverse or visible outside this machine. This includes sending messages, posting, publishing, deleting files, and overwriting files wholesale beyond what the task needs.
+Get an explicit user request or approval before any action that is hard to reverse or visible outside this machine, and before:
 
-An agent can delete temporary files it created for the current task.
+- Sending messages, posting, or publishing.
+- Committing, pushing, or opening a PR. A PR request also authorizes pushing its branch.
+- Deleting files or overwriting files wholesale beyond what the task needs, except temporary files you created for the task.
+- Amending or rebasing pushed commits, `force-push`, `reset --hard`, `clean -f`, or branch deletion.
+- Skipping hooks (`--no-verify`) or GPG signing.
 
-Also get explicit approval before amending or rebasing pushed commits, running destructive Git operations (`force-push`, `reset --hard`, `clean -f`, branch deletion), or skipping hooks (`--no-verify`) or GPG signing.
-
-Commit, push, or open a PR only with the user's request or approval. A request to open a PR also authorizes pushing its branch. For other actions, "just do it" covers only the action currently awaiting approval.
+Approval covers only the action it was given for, including "just do it".
