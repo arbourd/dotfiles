@@ -21,7 +21,6 @@ func installTargets() []Target {
 	return []Target{
 		{"brew", "installs homebrew packages", install.Brew},
 		{"defaults", "installs macos defaults", install.Defaults},
-		{"fisher", "installs fisher packages", install.Fisher},
 		{"plugins", "updates Claude Code and Codex plugin marketplaces", install.Plugins},
 		{"rex", "installs Rex.app preferences from config/rex/defaults.sh", install.Rex},
 		{"vim", "installs vim and neovim plugins (neovim when installed)", install.Vim},

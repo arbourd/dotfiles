@@ -123,7 +123,9 @@ jobs:
         name: Apply and install configuration
         run: |
           DOT_DIR=$PWD bin/dot apply --force
-          DOT_DIR=$PWD bin/dot install defaults fisher rex vim
+          DOT_DIR=$PWD bin/dot install defaults rex vim
+          brew install fisher
+          fish -c "fisher update"
 
   lint:
     runs-on: ubuntu-latest

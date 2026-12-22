@@ -38,7 +38,7 @@ func runDot(t *testing.T, r *recorder, args ...string) (int, *envtest.Env) {
 	t.Helper()
 	e := envtest.New(t)
 	e.DotDir = t.TempDir()
-	ts := r.targets("brew", "defaults", "fisher", "plugins", "rex", "vim")
+	ts := r.targets("brew", "defaults", "plugins", "rex", "vim")
 	return run(t.Context(), e.Env, "1.2.3", "abc123", ts, args), e
 }
 
@@ -48,7 +48,7 @@ func TestStepOrder(t *testing.T) {
 		args []string
 		want []string
 	}{
-		{[]string{"install"}, []string{"brew", "defaults", "fisher", "plugins", "rex", "vim"}},
+		{[]string{"install"}, []string{"brew", "defaults", "plugins", "rex", "vim"}},
 		{[]string{"install", "vim", "brew"}, []string{"vim", "brew"}},
 	}
 	for _, tt := range tests {
@@ -187,7 +187,7 @@ func TestHelpListsTargets(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d", code)
 	}
-	want := "Targets:\n  brew      brew things\n  defaults  defaults things\n  fisher    fisher things\n  plugins   plugins things\n  rex       rex things\n  vim       vim things\n"
+	want := "Targets:\n  brew      brew things\n  defaults  defaults things\n  plugins   plugins things\n  rex       rex things\n  vim       vim things\n"
 	if !strings.Contains(e.Out.String(), want) {
 		t.Errorf("help = %q", e.Out)
 	}
@@ -218,7 +218,7 @@ func TestInstallTargetsOrder(t *testing.T) {
 		}
 		return out
 	}
-	if got, want := names(installTargets()), []string{"brew", "defaults", "fisher", "plugins", "rex", "vim"}; !slices.Equal(got, want) {
+	if got, want := names(installTargets()), []string{"brew", "defaults", "plugins", "rex", "vim"}; !slices.Equal(got, want) {
 		t.Errorf("install targets = %v, want %v", got, want)
 	}
 }

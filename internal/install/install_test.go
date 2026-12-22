@@ -1,7 +1,6 @@
 package install
 
 import (
-	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -16,8 +15,6 @@ import (
 	"github.com/arbourd/dotfiles/internal/ui"
 )
 
-const fisherScript = "function fisher; end\n"
-
 func write(t *testing.T, path, body string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -31,13 +28,7 @@ func write(t *testing.T, path, body string) {
 // serve points url at an httptest server for the test's lifetime.
 func serve(t *testing.T, url *string, body string) {
 	t.Helper()
-	serveFunc(t, url, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(body)) })
-}
-
-// serveFunc is serve with a custom handler, for asserting on requests or failing them.
-func serveFunc(t *testing.T, url *string, h http.HandlerFunc) {
-	t.Helper()
-	srv := httptest.NewServer(h)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(body)) }))
 	old := *url
 	*url = srv.URL
 	t.Cleanup(func() { *url = old; srv.Close() })
@@ -83,93 +74,33 @@ func TestBrewBundlesWithoutLockfile(t *testing.T) {
 	}
 }
 
-func TestFisherRunsPinnedScript(t *testing.T) {
-	u, e := newUI(t)
-	write(t, filepath.Join(e.Home, ".config", "fish", "fish_plugins"), "")
-	var path string
-	serveFunc(t, &FisherBaseURL, func(w http.ResponseWriter, r *http.Request) {
-		path = r.URL.Path
-		_, _ = w.Write([]byte(fisherScript))
-	})
-	e.Fake.Succeed("brew")
-	e.Fake.Succeed("curl")
-	var stdin []byte
-	e.Fake.Handle("fish", func(c env.Cmd) error { stdin, _ = io.ReadAll(c.Stdin); return nil })
-
-	if err := Fisher(t.Context(), u); err != nil {
-		t.Fatal(err)
-	}
-	wantLines := []string{"fish -c source - && fisher update"}
-	if lines := e.Fake.Lines(); !slices.Equal(lines, wantLines) {
-		t.Fatalf("lines = %q, want %q", lines, wantLines)
-	}
-	if path != "/"+FisherCommit+"/functions/fisher.fish" {
-		t.Fatalf("path = %q", path)
-	}
-	if string(stdin) != fisherScript {
-		t.Fatalf("stdin = %q", stdin)
-	}
-	if fi, err := os.Stat(filepath.Join(e.Home, ".config", "fish", "functions")); err != nil || !fi.IsDir() {
-		t.Fatalf("functions dir missing: %v", err)
-	}
-}
-
-func TestFisherInstallsFishWhenMissing(t *testing.T) {
-	serve(t, &FisherBaseURL, fisherScript)
-	u, e := newUI(t)
-	write(t, filepath.Join(e.Home, ".config", "fish", "fish_plugins"), "")
-	e.Fake.Succeed("curl")
-	e.Fake.Handle("brew", func(env.Cmd) error { e.Fake.Succeed("fish"); return nil })
-
-	if err := Fisher(t.Context(), u); err != nil {
-		t.Fatal(err)
-	}
-	want := []string{"brew install fish", "fish -c source - && fisher update"}
-	if lines := e.Fake.Lines(); !slices.Equal(lines, want) {
-		t.Fatalf("lines = %q", lines)
-	}
-}
-
-func TestFisherDownloadFailureSkipsFish(t *testing.T) {
-	serveFunc(t, &FisherBaseURL, func(w http.ResponseWriter, _ *http.Request) { http.NotFound(w, nil) })
-	u, e := newUI(t)
-	write(t, filepath.Join(e.Home, ".config", "fish", "fish_plugins"), "")
-	for _, c := range []string{"brew", "curl", "fish"} {
-		e.Fake.Succeed(c)
-	}
-
-	err := Fisher(t.Context(), u)
-	if err == nil || !strings.Contains(err.Error(), "404") {
-		t.Fatalf("err = %v", err)
-	}
-	for _, l := range e.Fake.Lines() {
-		if strings.HasPrefix(l, "fish ") {
-			t.Fatalf("fish ran: %q", l)
-		}
-	}
-}
-
-func TestFisherAndVimFailBeforeApply(t *testing.T) {
+func TestVimFailsBeforeApply(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct {
-		name string
-		step func(context.Context, *ui.UI) error
-		want string
-	}{
-		{"fisher", Fisher, "~/.config/fish/fish_plugins not found; run 'dot apply' first"},
-		{"vim", Vim, "~/.vim/vimrc not found; run 'dot apply' first"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			u, e := newUI(t)
-			for _, c := range []string{"brew", "curl", "fish", "vim"} {
-				e.Fake.Succeed(c)
-			}
-			err := tc.step(t.Context(), u)
-			if err == nil || err.Error() != tc.want {
-				t.Fatalf("err = %v, want %q", err, tc.want)
-			}
-		})
+	u, e := newUI(t)
+	e.Fake.Succeed("vim")
+	err := Vim(t.Context(), u)
+	if want := "~/.vim/vimrc not found; run 'dot apply' first"; err == nil || err.Error() != want {
+		t.Fatalf("err = %v, want %q", err, want)
+	}
+}
+
+func TestVimDownloadFailureSkipsVim(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	old := VimPlugURL
+	VimPlugURL = srv.URL
+	t.Cleanup(func() { VimPlugURL = old; srv.Close() })
+	u, e := newUI(t)
+	write(t, filepath.Join(e.Home, ".vim", "vimrc"), "")
+	e.Fake.Succeed("vim")
+
+	if err := Vim(t.Context(), u); err == nil || !strings.Contains(err.Error(), "404") {
+		t.Fatalf("err = %v, want a 404", err)
+	}
+	if lines := e.Fake.Lines(); len(lines) != 0 {
+		t.Fatalf("lines = %q, want none", lines)
+	}
+	if _, err := os.Stat(filepath.Join(e.Home, ".vim", "autoload", "plug.vim")); !os.IsNotExist(err) {
+		t.Fatalf("plug.vim written after a failed download: %v", err)
 	}
 }
 

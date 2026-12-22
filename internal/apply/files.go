@@ -34,7 +34,7 @@ var copies = []file{
 	{"config/sh/.bashrc", ".bashrc", 0o644},
 	{"config/sh/.zshrc", ".zshrc", 0o644},
 	{"config/sh/config.fish", ".config/fish/config.fish", 0o644},
-	{"config/sh/fish_plugins", ".config/fish/fish_plugins", 0o644},
+	{"config/sh/fish_plugins", fishPluginsPath, 0o644},
 	{"config/sh/config.nu", "Library/Application Support/nushell/config.nu", 0o644},
 	{"config/ghostty/config", ".config/ghostty/config", 0o644},
 	{"config/git/config", ".config/git/config", 0o644},
@@ -53,6 +53,8 @@ var copies = []file{
 	{"config/agents/AGENTS.md", ".codex/AGENTS.md", 0o644},
 	{"config/agents/AGENTS.md", ".pi/agent/AGENTS.md", 0o644},
 }
+
+const fishPluginsPath = ".config/fish/fish_plugins"
 
 const codexConfigPath = ".codex/config.toml"
 

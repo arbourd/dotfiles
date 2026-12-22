@@ -4,9 +4,8 @@ package install
 const (
 	brewfile    = "config/homebrew/Brewfile"
 	macOSScript = "config/macos/defaults.sh"
-	fishPlugins = "config/sh/fish_plugins"
 	rexScript   = "config/rex/defaults.sh"
 )
 
 // RepoFiles lists the repository paths that install reads.
-var RepoFiles = []string{brewfile, macOSScript, fishPlugins, rexScript}
+var RepoFiles = []string{brewfile, macOSScript, rexScript}
