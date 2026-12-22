@@ -1,4 +1,4 @@
-// Package install manages Homebrew, Fisher, vim-plug, macOS defaults, and Rex preferences.
+// Package install manages Homebrew, vim-plug, macOS defaults, and Rex preferences.
 package install
 
 import (
@@ -64,41 +64,6 @@ func Brew(ctx context.Context, u *ui.UI) error {
 func Defaults(ctx context.Context, u *ui.UI) error {
 	u.Log("macOS defaults")
 	return u.SpinCmd(ctx, "macos defaults", env.Cmd{Name: "sh", Args: []string{filepath.Join(u.Dir, macOSScript)}})
-}
-
-// Fisher installs Fisher and updates all fish plugins.
-func Fisher(ctx context.Context, u *ui.UI) error {
-	// curl stays because `fisher update` downloads plugins with it.
-	if err := require(u, "brew", "curl"); err != nil {
-		return err
-	}
-
-	u.Log("Fisher")
-	if !env.Has(u.Env.Runner, "fish") {
-		if err := u.SpinCmd(ctx, "fish", env.Cmd{Name: "brew", Args: []string{"install", "fish"}}); err != nil {
-			return err
-		}
-	}
-
-	fishDir := filepath.Join(u.Env.Home, ".config", "fish")
-	if _, err := os.Stat(filepath.Join(fishDir, "fish_plugins")); err != nil {
-		return errors.New("~/.config/fish/fish_plugins not found; run 'dot apply' first")
-	}
-
-	if err := os.MkdirAll(filepath.Join(fishDir, "functions"), 0o755); err != nil {
-		return err
-	}
-	// Download the pinned Fisher script because `fisher install` can conflict with an existing copy.
-	// Fetch separately because fish only checks the exit status of `source`.
-	script, err := fetch(ctx, FisherBaseURL+"/"+FisherCommit+"/functions/fisher.fish")
-	if err != nil {
-		return err
-	}
-	return u.SpinCmd(ctx, "fisher plugins", env.Cmd{
-		Name:  "fish",
-		Args:  []string{"-c", "source - && fisher update"},
-		Stdin: bytes.NewReader(script),
-	})
 }
 
 // Vim installs vim-plug and updates every Vim plugin, and Neovim's vim.pack plugins when installed.

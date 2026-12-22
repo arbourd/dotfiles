@@ -24,13 +24,6 @@
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["config/sh/fish_plugins"],
-      "matchStrings": ["jorgebucaran/fisher@(?<currentValue>\\S+)"],
-      "datasourceTemplate": "github-tags",
-      "depNameTemplate": "jorgebucaran/fisher"
-    },
-    {
-      "customType": "regex",
       "description": "Fish plugins pinned to a commit",
       "managerFilePatterns": ["config/sh/fish_plugins"],
       "matchStrings": ["(?:^|\\n)(?<depName>[\\w.-]+/[\\w.-]+)@(?<currentDigest>[0-9a-f]{40})\\b"],
@@ -137,11 +130,6 @@
     {
       "matchFileNames": ["internal/install/pins.go"],
       "commitMessagePrefix": "dot:"
-    },
-    {
-      "description": "Fisher is pinned in pins.go and fish_plugins, so one branch updates both",
-      "matchPackageNames": ["jorgebucaran/fisher"],
-      "commitMessagePrefix": "sh:"
     },
     {
       "matchFileNames": ["config/sh/fish_plugins"],

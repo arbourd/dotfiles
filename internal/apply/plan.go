@@ -60,7 +60,11 @@ func plan(dir, home string, force bool) (applyPlan, error) {
 		if err != nil {
 			return applyPlan{}, fmt.Errorf("plan %s: %w", f.dst, err)
 		}
-		changes = append(changes, change{file: f, data: data, action: v.action, reason: v.reason, added: v.added, removed: v.removed})
+		c := change{file: f, data: data, action: v.action, reason: v.reason, added: v.added, removed: v.removed}
+		if f.dst == fishPluginsPath {
+			c.notice = "Fish plugins changed. Run 'fisher update'."
+		}
+		changes = append(changes, c)
 	}
 	merged, err := planMerged(dir, home)
 	if err != nil {
