@@ -22,7 +22,7 @@ Apply removes retired skills and fish functions whose content matches history. E
 
 Apply uses atomic writes and creates private paths separately from the plan. Diff previews the plan without writes.
 
-If apply writes `~/.config/fish/fish_plugins`, it prints one notice to run `fisher update`.
+If apply writes a file that lists Fish, Vim, or Neovim plugins, it prints one notice with the command that updates them. Neovim installs missing plugins on startup. Vim does so only when vim-plug itself is missing.
 
 ### Merged files
 

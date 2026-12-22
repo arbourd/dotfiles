@@ -1,17 +1,10 @@
-// Package install manages Homebrew, vim-plug, macOS defaults, and Rex preferences.
+// Package install manages Homebrew, macOS defaults, and Rex preferences.
 package install
 
 import (
-	"bytes"
 	"context"
-	"errors"
 	"fmt"
-	"io"
-	"net/http"
-	"os"
 	"path/filepath"
-	"strings"
-	"time"
 
 	"github.com/arbourd/dotfiles/internal/env"
 	"github.com/arbourd/dotfiles/internal/ui"
@@ -24,25 +17,6 @@ func require(u *ui.UI, names ...string) error {
 		}
 	}
 	return nil
-}
-
-// client bounds downloads to avoid hanging on a stalled connection.
-var client = &http.Client{Timeout: 2 * time.Minute}
-
-func fetch(ctx context.Context, url string) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("download %s: %w", url, err)
-	}
-	defer resp.Body.Close() //nolint:errcheck // a close error changes nothing for a read
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("download %s: %s", url, resp.Status)
-	}
-	return io.ReadAll(resp.Body)
 }
 
 // Brew bundles the Brewfile with Homebrew.
@@ -64,78 +38,4 @@ func Brew(ctx context.Context, u *ui.UI) error {
 func Defaults(ctx context.Context, u *ui.UI) error {
 	u.Log("macOS defaults")
 	return u.SpinCmd(ctx, "macos defaults", env.Cmd{Name: "sh", Args: []string{filepath.Join(u.Dir, macOSScript)}})
-}
-
-// Vim installs vim-plug and updates every Vim plugin, and Neovim's vim.pack plugins when installed.
-func Vim(ctx context.Context, u *ui.UI) error {
-	if err := plug(ctx, u); err != nil {
-		return err
-	}
-	if !env.Has(u.Env.Runner, "nvim") {
-		return nil
-	}
-	return nvim(ctx, u)
-}
-
-// nvim updates Neovim's vim.pack plugins, cloning any missing ones.
-func nvim(ctx context.Context, u *ui.UI) error {
-	const config = ".config/nvim/init.lua"
-	u.Log("Neovim")
-	if _, err := os.Stat(filepath.Join(u.Env.Home, config)); err != nil {
-		return fmt.Errorf("~/%s not found; run 'dot apply' first", config)
-	}
-	return runEditor(ctx, u, "nvim plugins", env.Cmd{
-		Name: "nvim",
-		Args: []string{"--headless", "+lua vim.pack.update(nil, {force = true})", "+qall"},
-	})
-}
-
-func plug(ctx context.Context, u *ui.UI) error {
-	if err := require(u, "vim"); err != nil {
-		return err
-	}
-
-	u.Log("Vim")
-	if _, err := os.Stat(filepath.Join(u.Env.Home, ".vim/vimrc")); err != nil {
-		return errors.New("~/.vim/vimrc not found; run 'dot apply' first")
-	}
-
-	autoload := filepath.Join(u.Env.Home, ".vim/autoload")
-	if err := os.MkdirAll(autoload, 0o755); err != nil {
-		return err
-	}
-	err := u.Spin("vim-plug", func(_, _ io.Writer) error {
-		body, err := fetch(ctx, VimPlugURL)
-		if err != nil {
-			return err
-		}
-		return os.WriteFile(filepath.Join(autoload, "plug.vim"), body, 0o644)
-	})
-	if err != nil {
-		return err
-	}
-
-	return runEditor(ctx, u, "vim plugins", env.Cmd{
-		Name: "vim",
-		Args: []string{"+PlugUpdate", "+PlugClean!", "+qall"},
-		// Two newlines dismiss vim-plug prompts without a tty.
-		Stdin: strings.NewReader("\n\n"),
-	})
-}
-
-// runEditor runs an editor command under a spinner, showing its output only with -v or on failure.
-func runEditor(ctx context.Context, u *ui.UI, title string, c env.Cmd) error {
-	return u.Spin(title, func(stdout, stderr io.Writer) error {
-		if u.Verbose {
-			c.Stdout, c.Stderr = stdout, stderr
-			return u.Env.Runner.Run(ctx, c)
-		}
-		var buf bytes.Buffer
-		c.Stdout, c.Stderr = &buf, &buf
-		err := u.Env.Runner.Run(ctx, c)
-		if err != nil {
-			_, _ = stdout.Write(buf.Bytes())
-		}
-		return err
-	})
 }

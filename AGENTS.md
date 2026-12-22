@@ -20,8 +20,6 @@ Add a `dot install` target for preferences set with `defaults write`. Register e
 
 Wrap external install commands with `ui.SpinCmd` or `ui.Spin` to support full output with `-v`.
 
-Keep each `// renovate:` comment in `internal/install/pins.go` directly above the version constant, with the commit constant on the next line.
-
 ### Dotfiles
 
 - Put runtime files under `config/`.

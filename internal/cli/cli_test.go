@@ -203,7 +203,7 @@ func TestInstallTargetsOrder(t *testing.T) {
 		}
 		return out
 	}
-	if got, want := names(installTargets()), []string{"brew", "defaults", "rex", "vim"}; !slices.Equal(got, want) {
+	if got, want := names(installTargets()), []string{"brew", "defaults", "rex"}; !slices.Equal(got, want) {
 		t.Errorf("install targets = %v, want %v", got, want)
 	}
 }

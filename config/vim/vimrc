@@ -1,4 +1,10 @@
-" vim-plug init
+" Install vim-plug and the plugins on first start
+if empty(glob('~/.vim/autoload/plug.vim'))
+  silent !curl -fLo ~/.vim/autoload/plug.vim --create-dirs
+    \ https://raw.githubusercontent.com/junegunn/vim-plug/4c4e56b5f7384369927a075804b6a17de7644edd/plug.vim
+  autocmd VimEnter * PlugInstall --sync | source $MYVIMRC
+endif
+
 call plug#begin('~/.vim/plugged')
 
 Plug 'lifepillar/vim-solarized8', {'commit': '4433b4411de92b2446a4d32f0d8bf1b25c476bf9'}

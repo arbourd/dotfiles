@@ -61,8 +61,13 @@ func plan(dir, home string, force bool) (applyPlan, error) {
 			return applyPlan{}, fmt.Errorf("plan %s: %w", f.dst, err)
 		}
 		c := change{file: f, data: data, action: v.action, reason: v.reason, added: v.added, removed: v.removed}
-		if f.dst == fishPluginsPath {
+		switch f.dst {
+		case fishPluginsPath:
 			c.notice = "Fish plugins changed. Run 'fisher update'."
+		case nvimConfigPath:
+			c.notice = `Neovim configuration changed. Run 'nvim "+lua vim.pack.update()"'.`
+		case vimrcPath:
+			c.notice = "Vim configuration changed. Run 'vim +PlugUpdate'."
 		}
 		changes = append(changes, c)
 	}
