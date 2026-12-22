@@ -108,17 +108,12 @@ func (r *Runner) LookPath(name string) (string, error) {
 	return "", &exec.Error{Name: name, Err: exec.ErrNotFound}
 }
 
-// Calls returns every recorded command.
-func (r *Runner) Calls() []env.Cmd {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return append([]env.Cmd(nil), r.calls...)
-}
-
 // Lines returns each recorded command as "name arg...".
 func (r *Runner) Lines() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	var out []string
-	for _, c := range r.Calls() {
+	for _, c := range r.calls {
 		out = append(out, strings.Join(append([]string{c.Name}, c.Args...), " "))
 	}
 	return out

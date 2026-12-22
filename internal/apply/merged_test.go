@@ -28,9 +28,12 @@ func TestApplyMergedFiles(t *testing.T) {
 	for _, dst := range []string{".claude/settings.json", ".claude.json", codexConfigPath} {
 		requireMode(t, filepath.Join(e.Home, dst), 0o600)
 	}
-	const notice = "Plugins changed. Run 'dot install plugins'."
-	if out := e.Out.String(); strings.Count(out, "Plugins changed") != 1 || strings.Index(out, notice) < strings.LastIndex(out, "updated ") {
-		t.Errorf("want one %q after all writes, got:\n%s", notice, out)
+	const claudeNotice = "Claude plugins changed. Run 'claude plugin marketplace update'."
+	const codexNotice = "Codex plugins changed. Run 'codex plugin marketplace upgrade'."
+	for _, notice := range []string{claudeNotice, codexNotice} {
+		if out := e.Out.String(); strings.Count(out, notice) != 1 || strings.Index(out, notice) < strings.LastIndex(out, "updated ") {
+			t.Errorf("want one %q after all writes, got:\n%s", notice, out)
+		}
 	}
 
 	const reordered = `{"b":2,"a":1}`
@@ -44,7 +47,7 @@ func TestApplyMergedFiles(t *testing.T) {
 	if got := readTestFile(t, live); got != reordered {
 		t.Errorf("key reorder rewrote the file: %q", got)
 	}
-	if out := e.Out.String(); strings.Contains(out, "Plugins changed") || strings.Contains(out, "updated ") {
+	if out := e.Out.String(); strings.Contains(out, "plugins changed") || strings.Contains(out, "updated ") {
 		t.Errorf("equal files produced write output: %q", out)
 	}
 
@@ -57,7 +60,7 @@ func TestApplyMergedFiles(t *testing.T) {
 	if got, want := readTestFile(t, live), "{\n  \"a\": 3,\n  \"b\": 2,\n  \"local\": true\n}\n"; got != want {
 		t.Errorf("merged file = %q, want %q", got, want)
 	}
-	if out := e.Out.String(); !strings.Contains(out, "updated ") || strings.Contains(out, "Plugins changed") {
+	if out := e.Out.String(); !strings.Contains(out, "updated ") || strings.Contains(out, "plugins changed") {
 		t.Errorf("want an update without a plugin notice, got: %q", out)
 	}
 
@@ -70,8 +73,8 @@ func TestApplyMergedFiles(t *testing.T) {
 	if err := Apply(u, false); err != nil {
 		t.Fatal(err)
 	}
-	if out := e.Out.String(); !strings.Contains(out, "Plugins changed. Run 'dot install plugins'.") {
-		t.Errorf("want a plugin notice, got: %q", out)
+	if out := e.Out.String(); !strings.Contains(out, claudeNotice) || strings.Contains(out, codexNotice) {
+		t.Errorf("want only the Claude notice, got: %q", out)
 	}
 }
 
@@ -133,7 +136,7 @@ skills:
 	if got.LastSyncedAt == "" || len(got.Skills) != 2 || got.Skills[0].Ref != "v2" || !slices.Equal(got.Skills[0].Profiles, []string{"dev"}) || got.Skills[1].Name != "local" {
 		t.Errorf("merged manifest = %+v", got)
 	}
-	if out := e.Out.String(); !strings.Contains(out, skillsNotice) || strings.Contains(out, "Plugins changed") {
+	if out := e.Out.String(); !strings.Contains(out, skillsNotice) || strings.Contains(out, "plugins changed") {
 		t.Errorf("want only the skills notice, got: %q", out)
 	}
 }
@@ -146,7 +149,7 @@ func TestApplyPluginNoticeAfterTouchFailure(t *testing.T) {
 	if err := Apply(u, false); err == nil {
 		t.Fatal("Apply accepted a directory in place of a private file")
 	}
-	const notice = "Plugins changed. Run 'dot install plugins'."
+	const notice = "Claude plugins changed. Run 'claude plugin marketplace update'."
 	if got := e.Out.String(); strings.Count(got, notice) != 1 {
 		t.Errorf("want one %q after touch failure, got: %q", notice, got)
 	}
