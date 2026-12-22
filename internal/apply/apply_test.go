@@ -202,7 +202,7 @@ func TestApplyPluginNoticeWithConflict(t *testing.T) {
 	if err := Apply(u, false); err == nil || err.Error() != wantError {
 		t.Fatalf("Apply() = %v, want %q", err, wantError)
 	}
-	const notice = "warn     Plugins changed. Run 'dot install plugins'.\n"
+	const notice = "warn     Claude plugins changed. Run 'claude plugin marketplace update'.\n"
 	out := e.Out.String()
 	if !strings.Contains(out, "conflict ~/.zshrc") || !strings.HasSuffix(out, notice) {
 		t.Errorf("Apply() omitted the conflict or final plugin notice:\n%s", out)

@@ -38,7 +38,7 @@ func runDot(t *testing.T, r *recorder, args ...string) (int, *envtest.Env) {
 	t.Helper()
 	e := envtest.New(t)
 	e.DotDir = t.TempDir()
-	ts := r.targets("brew", "defaults", "plugins", "rex", "vim")
+	ts := r.targets("brew", "defaults", "rex", "vim")
 	return run(t.Context(), e.Env, "1.2.3", "abc123", ts, args), e
 }
 
@@ -48,7 +48,7 @@ func TestStepOrder(t *testing.T) {
 		args []string
 		want []string
 	}{
-		{[]string{"install"}, []string{"brew", "defaults", "plugins", "rex", "vim"}},
+		{[]string{"install"}, []string{"brew", "defaults", "rex", "vim"}},
 		{[]string{"install", "vim", "brew"}, []string{"vim", "brew"}},
 	}
 	for _, tt := range tests {
@@ -62,21 +62,6 @@ func TestStepOrder(t *testing.T) {
 				t.Errorf("ran %v, want %v", r.ran, tt.want)
 			}
 		})
-	}
-}
-
-func TestInstallPlugins(t *testing.T) {
-	t.Parallel()
-	e := envtest.New(t)
-	e.DotDir = t.TempDir()
-	e.Fake.Succeed("claude")
-	e.Fake.Succeed("codex")
-	if code := run(t.Context(), e.Env, "1.2.3", "abc123", installTargets(), []string{"install", "plugins"}); code != 0 {
-		t.Fatalf("exit %d: %s", code, e.ErrOut)
-	}
-	want := []string{"claude plugin marketplace update", "codex plugin marketplace upgrade"}
-	if got := e.Fake.Lines(); !slices.Equal(got, want) {
-		t.Errorf("calls = %v, want %v", got, want)
 	}
 }
 
@@ -187,7 +172,7 @@ func TestHelpListsTargets(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d", code)
 	}
-	want := "Targets:\n  brew      brew things\n  defaults  defaults things\n  plugins   plugins things\n  rex       rex things\n  vim       vim things\n"
+	want := "Targets:\n  brew      brew things\n  defaults  defaults things\n  rex       rex things\n  vim       vim things\n"
 	if !strings.Contains(e.Out.String(), want) {
 		t.Errorf("help = %q", e.Out)
 	}
@@ -218,7 +203,7 @@ func TestInstallTargetsOrder(t *testing.T) {
 		}
 		return out
 	}
-	if got, want := names(installTargets()), []string{"brew", "defaults", "plugins", "rex", "vim"}; !slices.Equal(got, want) {
+	if got, want := names(installTargets()), []string{"brew", "defaults", "rex", "vim"}; !slices.Equal(got, want) {
 		t.Errorf("install targets = %v, want %v", got, want)
 	}
 }
@@ -244,10 +229,7 @@ func TestCIInstallTargetsMatchDefaults(t *testing.T) {
 
 	var want []string
 	for _, target := range installTargets() {
-		// Marketplace commands use fake tools so CI does not update real marketplaces.
-		if target.Name != "plugins" {
-			want = append(want, target.Name)
-		}
+		want = append(want, target.Name)
 	}
 	slices.Sort(want)
 	if !slices.Equal(got, want) {

@@ -36,7 +36,7 @@ Apply compares encoded values, so key order alone does not cause a write. The pl
 
 If the destination file is a symlink, apply reads the live values through that link. It replaces the link with a regular file of the listed mode even when the values match. The target file stays intact. Apply follows symlinks in parent directories.
 
-A parse error in a merge stops apply before any writes. If apply changes plugin or marketplace keys, it prints one notice to run `dot install plugins`. If it changes Sage skills, it prints one notice to run `sage sync`.
+A parse error in a merge stops apply before any writes. If apply changes plugin or marketplace keys, it prints one notice per app to run `claude plugin marketplace update` or `codex plugin marketplace upgrade`. If it changes Sage skills, it prints one notice to run `sage sync`.
 
 ### Diff output
 
@@ -65,7 +65,3 @@ JSON output writes one array with an entry per planned change, including unchang
 JSON output replaces invalid UTF-8 bytes in diff text with U+FFFD.
 
 The dot-audit skill calls `cmd/merge-preview` for complete repository, live, and merged values. The command shares apply's merge code.
-
-## Plugin marketplaces
-
-`dot install plugins` runs `claude plugin marketplace update` and `codex plugin marketplace upgrade`. It skips missing tools and warns if an update fails.
