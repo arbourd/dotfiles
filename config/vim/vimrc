@@ -9,7 +9,7 @@ call plug#begin('~/.vim/plugged')
 
 Plug 'lifepillar/vim-solarized8', {'commit': '4433b4411de92b2446a4d32f0d8bf1b25c476bf9'}
 Plug 'mg979/vim-visual-multi', {'branch': 'master', 'commit': 'a6975e7c1ee157615bbc80fc25e4392f71c344d4'}
-Plug 'vim-airline/vim-airline', {'commit': '8af6bbf5a8dbff52d480711b65afd6ef24895e0c'}
+Plug 'vim-airline/vim-airline', {'commit': 'aefd169ec7c80aac9d79b37e9456e7b38c7810ba'}
 Plug 'vim-airline/vim-airline-themes', {'commit': '77aab8c6cf7179ddb8a05741da7e358a86b2c3ab'}
 
 call plug#end()
