@@ -1,7 +1,7 @@
 " Install vim-plug and the plugins on first start
 if empty(glob('~/.vim/autoload/plug.vim'))
   silent !curl -fLo ~/.vim/autoload/plug.vim --create-dirs
-    \ https://raw.githubusercontent.com/junegunn/vim-plug/4c4e56b5f7384369927a075804b6a17de7644edd/plug.vim
+    \ https://raw.githubusercontent.com/junegunn/vim-plug/c403804ad386d2f73fed351e6aadf0ee31708c5d/plug.vim
   autocmd VimEnter * PlugInstall --sync | source $MYVIMRC
 endif
 
