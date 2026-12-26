@@ -31,7 +31,8 @@ Wrap external install commands with `ui.SpinCmd` or `ui.Spin` to support full ou
 ## GitHub Release
 
 Include changes that downstream users notice: changes to dot commands, behavior, or output, and changes to installed or linked configuration.
-Skip test-only edits, internal refactors, and routine CI or Renovate maintenance.
+Skip test-only edits, internal refactors, and routine CI maintenance.
+When several commits update the same dependency pin, include only the last one. If the pin matches the previous release, include none.
 
 Dotfile changes ship in the release binary. GoReleaser builds releases from `v*` tags through the `release` job in `.github/workflows/ci.yml`. Agents never push tags or publish releases.
 
