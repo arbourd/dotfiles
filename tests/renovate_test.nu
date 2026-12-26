@@ -27,15 +27,24 @@ def expected-pin [repo, ref]: nothing -> record {
 }
 
 @test
-def "renovate managers for vim and nvim match every pin" [] {
+def "renovate managers for fish, vim and nvim match every pin" [] {
+    let fields = [depName currentValue currentDigest]
+    let fish_file = 'config/sh/fish_plugins'
+    let fish_expected = open --raw ($DOTFILES | path join $fish_file) | lines
+        | parse '{repo}@{ref}'
+        | each {|p| expected-pin $p.repo $p.ref } | select --optional ...$fields | sort
+    let fish_actual = renovate-matches $fish_file | select --optional ...$fields | sort
+    assert equal $fish_actual $fish_expected $fish_file
+
     let vim_file = 'config/vim/vimrc'
     let nvim_file = 'config/nvim/init.lua'
     let vim_expected = open --raw ($DOTFILES | path join $vim_file) | parse --regex '\b(?<digest>[0-9a-f]{40})\b' | get digest | sort
     let vim_actual = renovate-matches $vim_file
-    assert equal ($vim_actual | get currentDigest | sort) $vim_expected $vim_file
-    assert ('junegunn/vim-plug' in ($vim_actual | get depName))
+    assert equal ($vim_actual | get --optional currentDigest | compact | sort) $vim_expected $vim_file
+    let vim_plug = $vim_actual | where depName == 'junegunn/vim-plug'
+    assert equal ($vim_plug | length) 1
+    assert str contains (open --raw ($DOTFILES | path join $vim_file)) $"/junegunn/vim-plug/($vim_plug.0.currentValue)/plug.vim"
 
-    let fields = [depName currentValue currentDigest]
     let nvim_expected = open --raw ($DOTFILES | path join $nvim_file)
         | parse --regex 'src = "https://github\.com/(?<repo>[^"]+)",\s*version = "(?<ref>[^"]+)"'
         | each {|p| expected-pin $p.repo $p.ref } | select --optional ...$fields | sort
