@@ -76,7 +76,7 @@ var mergedFiles = []mergeGroup{
 		preview:    merge.PreviewJSON,
 		encode:     merge.EncodeJSON,
 		noticeKeys: []string{"enabledPlugins", "extraKnownMarketplaces"},
-		notice:     "Claude plugins changed. Run 'claude plugin marketplace update'.",
+		notice:     "Claude plugins changed. Run `claude plugin marketplace update`.",
 		files: []file{
 			{"config/agents/claude/settings.jsonc", ".claude/settings.json", 0o600},
 			{"config/agents/claude/config.jsonc", ".claude.json", 0o600},
@@ -87,7 +87,7 @@ var mergedFiles = []mergeGroup{
 		preview:    merge.PreviewCodex,
 		encode:     toml.Marshal,
 		noticeKeys: []string{"marketplaces", "plugins"},
-		notice:     "Codex plugins changed. Run 'codex plugin marketplace upgrade'.",
+		notice:     "Codex plugins changed. Run `codex plugin marketplace upgrade`.",
 		files: []file{
 			{"config/agents/codex/config.toml", codexConfigPath, 0o600},
 		},
@@ -97,7 +97,7 @@ var mergedFiles = []mergeGroup{
 		preview:    merge.PreviewSage,
 		encode:     yaml.Marshal,
 		noticeKeys: []string{"skills"},
-		notice:     "Skills changed. Run 'sage sync'.",
+		notice:     "Skills changed. Run `sage sync`.",
 		files: []file{
 			{"config/agents/sage.yaml", ".agents/sage.yaml", 0o600},
 		},

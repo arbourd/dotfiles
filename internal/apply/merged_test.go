@@ -28,8 +28,8 @@ func TestApplyMergedFiles(t *testing.T) {
 	for _, dst := range []string{".claude/settings.json", ".claude.json", codexConfigPath} {
 		requireMode(t, filepath.Join(e.Home, dst), 0o600)
 	}
-	const claudeNotice = "Claude plugins changed. Run 'claude plugin marketplace update'."
-	const codexNotice = "Codex plugins changed. Run 'codex plugin marketplace upgrade'."
+	const claudeNotice = "Claude plugins changed. Run `claude plugin marketplace update`."
+	const codexNotice = "Codex plugins changed. Run `codex plugin marketplace upgrade`."
 	for _, notice := range []string{claudeNotice, codexNotice} {
 		if out := e.Out.String(); strings.Count(out, notice) != 1 || strings.Index(out, notice) < strings.LastIndex(out, "updated ") {
 			t.Errorf("want one %q after all writes, got:\n%s", notice, out)
@@ -82,7 +82,7 @@ func TestApplySageManifest(t *testing.T) {
 	e, u := emptyHome(t)
 	repo := filepath.Join(u.Dir, "config/agents/sage.yaml")
 	live := filepath.Join(e.Home, ".agents/sage.yaml")
-	const skillsNotice = "Skills changed. Run 'sage sync'."
+	const skillsNotice = "Skills changed. Run `sage sync`."
 	putTestFile(t, repo, "schema_version: 1\nskills:\n    - name: a\n      repo: https://github.com/o/r\n      path: a\n      ref: v1\n")
 	if err := Apply(u, false); err != nil {
 		t.Fatal(err)
@@ -149,7 +149,7 @@ func TestApplyPluginNoticeAfterTouchFailure(t *testing.T) {
 	if err := Apply(u, false); err == nil {
 		t.Fatal("Apply accepted a directory in place of a private file")
 	}
-	const notice = "Claude plugins changed. Run 'claude plugin marketplace update'."
+	const notice = "Claude plugins changed. Run `claude plugin marketplace update`."
 	if got := e.Out.String(); strings.Count(got, notice) != 1 {
 		t.Errorf("want one %q after touch failure, got: %q", notice, got)
 	}
