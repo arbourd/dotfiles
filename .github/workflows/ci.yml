@@ -167,7 +167,6 @@ jobs:
       - name: Build GoReleaser snapshot
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
-          # renovate: datasource=github-releases depName=goreleaser/goreleaser
           version: v2.20.7
           args: release --clean --snapshot
 
@@ -193,7 +192,6 @@ jobs:
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
-          # renovate: datasource=github-releases depName=goreleaser/goreleaser
           version: v2.20.7
           args: release --clean
         env:
