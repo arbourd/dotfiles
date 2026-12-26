@@ -45,10 +45,10 @@ def "renovate managers for fish, vim and nvim match every pin" [] {
     assert equal ($vim_plug | length) 1
     assert str contains (open --raw ($DOTFILES | path join $vim_file)) $"/junegunn/vim-plug/($vim_plug.0.currentValue)/plug.vim"
     let vim_tags = open --raw ($DOTFILES | path join $vim_file)
-        | parse --regex "Plug '(?<repo>[\\w.-]+/[\\w.-]+)', \\{'tag': '(?<ref>[^']+)'\\}"
+        | parse --regex "Plug '(?:https://codeberg\\.org/)?(?<repo>[\\w.-]+/[\\w.-]+)', \\{'tag': '(?<ref>[^']+)'\\}"
         | each {|p| expected-pin $p.repo $p.ref } | select --optional ...$fields | sort
-    let vim_tagged = $vim_actual | where depName == 'vim-airline/vim-airline' | select --optional ...$fields | sort
-    assert equal ($vim_tags | length) 1
+    let vim_tagged = $vim_actual | where depName in ['lifepillar/vim-solarized8' 'vim-airline/vim-airline'] | select --optional ...$fields | sort
+    assert equal ($vim_tags | length) 2
     assert equal $vim_tagged $vim_tags $vim_file
 
     let nvim_expected = open --raw ($DOTFILES | path join $nvim_file)
