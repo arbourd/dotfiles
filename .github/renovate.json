@@ -32,10 +32,11 @@
     },
     {
       "customType": "regex",
-      "description": "vim-plug pinned to a release",
+      "description": "vim-plug and Vim plugins pinned to a release",
       "managerFilePatterns": ["config/vim/vimrc"],
       "matchStrings": [
-        "https://raw\\.githubusercontent\\.com/(?<depName>[\\w.-]+/[\\w.-]+)/(?<currentValue>v?\\d+(?:\\.\\d+)+)/"
+        "https://raw\\.githubusercontent\\.com/(?<depName>[\\w.-]+/[\\w.-]+)/(?<currentValue>v?\\d+(?:\\.\\d+)+)/",
+        "Plug '(?<depName>[\\w.-]+/[\\w.-]+)', \\{'tag': '(?<currentValue>[^']+)'\\}"
       ],
       "datasourceTemplate": "github-tags"
     },
