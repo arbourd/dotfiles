@@ -25,10 +25,25 @@
     },
     {
       "customType": "regex",
-      "description": "vim-plug and Vim and Neovim plugins pinned to a commit",
+      "description": "Fish plugins pinned to a release",
+      "managerFilePatterns": ["config/sh/fish_plugins"],
+      "matchStrings": ["(?:^|\\n)(?<depName>[\\w.-]+/[\\w.-]+)@(?<currentValue>v?\\d+(?:\\.\\d+)+)"],
+      "datasourceTemplate": "github-tags"
+    },
+    {
+      "customType": "regex",
+      "description": "vim-plug pinned to a release",
+      "managerFilePatterns": ["config/vim/vimrc"],
+      "matchStrings": [
+        "https://raw\\.githubusercontent\\.com/(?<depName>[\\w.-]+/[\\w.-]+)/(?<currentValue>v?\\d+(?:\\.\\d+)+)/"
+      ],
+      "datasourceTemplate": "github-tags"
+    },
+    {
+      "customType": "regex",
+      "description": "Vim and Neovim plugins pinned to a commit",
       "managerFilePatterns": ["config/vim/vimrc", "config/nvim/init.lua"],
       "matchStrings": [
-        "https://raw\\.githubusercontent\\.com/(?<depName>[\\w.-]+/[\\w.-]+)/(?<currentDigest>[0-9a-f]{40})/",
         "Plug '(?<depName>[\\w.-]+/[\\w.-]+)', \\{(?:'branch': '(?<currentValue>[^']+)', )?'commit': '(?<currentDigest>[0-9a-f]{40})'\\}",
         "src = \"https://github\\.com/(?<depName>[\\w.-]+/[\\w.-]+)\",\\s*version = \"(?<currentDigest>[0-9a-f]{40})\""
       ],
@@ -132,7 +147,7 @@
     },
     {
       "matchFileNames": ["config/sh/fish_plugins"],
-      "matchDatasources": ["git-refs"],
+      "matchDatasources": ["git-refs", "github-tags"],
       "commitMessagePrefix": "sh:"
     },
     {
