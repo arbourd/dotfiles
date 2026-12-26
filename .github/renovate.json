@@ -41,6 +41,16 @@
     },
     {
       "customType": "regex",
+      "description": "Vim plugins on Codeberg pinned to a release",
+      "managerFilePatterns": ["config/vim/vimrc"],
+      "matchStrings": [
+        "Plug 'https://codeberg\\.org/(?<depName>[\\w.-]+/[\\w.-]+)', \\{'tag': '(?<currentValue>[^']+)'\\}"
+      ],
+      "datasourceTemplate": "git-tags",
+      "packageNameTemplate": "https://codeberg.org/{{{depName}}}"
+    },
+    {
+      "customType": "regex",
       "description": "Vim and Neovim plugins pinned to a commit",
       "managerFilePatterns": ["config/vim/vimrc", "config/nvim/init.lua"],
       "matchStrings": [
@@ -152,7 +162,7 @@
     },
     {
       "matchFileNames": ["config/vim/vimrc", "config/nvim/init.lua"],
-      "matchDatasources": ["git-refs", "github-tags"],
+      "matchDatasources": ["git-refs", "git-tags", "github-tags"],
       "commitMessagePrefix": "vim:"
     }
   ],
