@@ -5,139 +5,100 @@
   "enabledManagers": ["custom.regex", "github-actions", "gomod"],
   "postUpdateOptions": ["gomodTidy"],
   "semanticCommits": "disabled",
-  "commitMessageAction": "Update",
+  "platformAutomerge": false,
+  "minimumReleaseAge": "7 days",
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Tool versions pinned in workflows",
-      "managerFilePatterns": [".github/workflows/ci.yml", ".github/workflows/generate.yml"],
+      "description": "Tool versions that the github-actions manager does not detect",
+      "managerFilePatterns": [".github/workflows/ci.yml"],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s*version: (?<currentValue>\\S+)"
       ]
     },
     {
       "customType": "regex",
-      "description": "Fish plugins pinned to a commit",
-      "managerFilePatterns": ["config/sh/fish_plugins"],
-      "matchStrings": ["(?:^|\\n)(?<depName>[\\w.-]+/[\\w.-]+)@(?<currentDigest>[0-9a-f]{40})\\b"],
-      "datasourceTemplate": "git-refs",
-      "packageNameTemplate": "https://github.com/{{{depName}}}"
+      "description": "Claude marketplaces",
+      "managerFilePatterns": ["config/agents/claude/settings.jsonc"],
+      "matchStrings": [
+        "\"repo\": \"(?<depName>[^\"]+)\",\\s*\"ref\": \"(?:(?<currentDigest>[0-9a-f]{40}(?:[0-9a-f]{24})?)|(?<currentValue>[^\"]+))\""
+      ],
+      "datasourceTemplate": "{{#if currentDigest}}github-digest{{else}}github-tags{{/if}}",
+      "currentValueTemplate": "{{#if currentValue}}{{{currentValue}}}{{else}}main{{/if}}"
     },
     {
       "customType": "regex",
-      "description": "Fish plugins pinned to a release",
-      "managerFilePatterns": ["config/sh/fish_plugins"],
-      "matchStrings": ["(?:^|\\n)(?<depName>[\\w.-]+/[\\w.-]+)@(?<currentValue>v?\\d+(?:\\.\\d+)+)"],
-      "datasourceTemplate": "github-tags"
+      "description": "Codex marketplaces",
+      "managerFilePatterns": ["config/agents/codex/config.toml"],
+      "matchStrings": [
+        "source = \"https://github\\.com/(?<depName>[^\"]+)\\.git\"\\s*ref = \"(?:(?<currentDigest>[0-9a-f]{40}(?:[0-9a-f]{24})?)|(?<currentValue>[^\"]+))\""
+      ],
+      "datasourceTemplate": "{{#if currentDigest}}github-digest{{else}}github-tags{{/if}}",
+      "currentValueTemplate": "{{#if currentValue}}{{{currentValue}}}{{else}}main{{/if}}"
     },
     {
       "customType": "regex",
-      "description": "vim-plug and Vim plugins pinned to a release",
+      "description": "Sage skills",
+      "managerFilePatterns": ["config/agents/sage.yaml"],
+      "matchStrings": [
+        "repo: https://github\\.com/(?<depName>\\S+)\\n\\s*path: \\S+\\n\\s*ref: (?:(?<currentDigest>[0-9a-f]{40}(?:[0-9a-f]{24})?)|(?<currentValue>\\S+))\\n"
+      ],
+      "datasourceTemplate": "{{#if currentDigest}}github-digest{{else}}github-tags{{/if}}",
+      "currentValueTemplate": "{{#if currentValue}}{{{currentValue}}}{{else}}main{{/if}}"
+    },
+    {
+      "customType": "regex",
+      "description": "Fish plugins",
+      "managerFilePatterns": ["config/sh/fish_plugins"],
+      "matchStrings": [
+        "(?<depName>[\\w.-]+/[\\w.-]+)@(?:(?<currentDigest>[0-9a-f]{40}(?:[0-9a-f]{24})?)|(?<currentValue>\\S+))(?:\\n|$)"
+      ],
+      "datasourceTemplate": "{{#if currentDigest}}github-digest{{else}}github-tags{{/if}}",
+      "currentValueTemplate": "{{#if currentValue}}{{{currentValue}}}{{else}}main{{/if}}"
+    },
+    {
+      "customType": "regex",
+      "description": "Neovim plugins",
+      "managerFilePatterns": ["config/nvim/init.lua"],
+      "matchStrings": [
+        "src = \"https://github\\.com/(?<depName>[^\"]+)\",\\s*version = \"(?:(?<currentDigest>[0-9a-f]{40}(?:[0-9a-f]{24})?)|(?<currentValue>[^\"]+))\""
+      ],
+      "datasourceTemplate": "{{#if currentDigest}}github-digest{{else}}github-tags{{/if}}",
+      "currentValueTemplate": "{{#if currentValue}}{{{currentValue}}}{{else}}master{{/if}}"
+    },
+    {
+      "customType": "regex",
+      "description": "vim-plug and Vim plugins",
       "managerFilePatterns": ["config/vim/vimrc"],
       "matchStrings": [
-        "https://raw\\.githubusercontent\\.com/(?<depName>[\\w.-]+/[\\w.-]+)/(?<currentValue>v?\\d+(?:\\.\\d+)+)/",
-        "Plug '(?<depName>[\\w.-]+/[\\w.-]+)', \\{'tag': '(?<currentValue>[^']+)'\\}"
+        "https://raw\\.githubusercontent\\.com/(?<depName>[\\w.-]+/[\\w.-]+)/(?:(?<currentDigest>[0-9a-f]{40}(?:[0-9a-f]{24})?)|(?<currentValue>[^/]+))/",
+        "Plug '(?<depName>[\\w.-]+/[\\w.-]+)', \\{'tag': '(?<currentValue>[^']+)'\\}",
+        "Plug '(?<depName>[\\w.-]+/[\\w.-]+)', \\{(?:'branch': '(?<currentValue>[^']+)', )?'commit': '(?<currentDigest>[0-9a-f]{40}(?:[0-9a-f]{24})?)'\\}"
       ],
-      "datasourceTemplate": "github-tags"
+      "datasourceTemplate": "{{#if currentDigest}}github-digest{{else}}github-tags{{/if}}",
+      "currentValueTemplate": "{{#if currentValue}}{{{currentValue}}}{{else}}master{{/if}}"
     },
     {
       "customType": "regex",
-      "description": "Vim plugins on Codeberg pinned to a release",
+      "description": "Codeberg Vim plugins, pinned to a release tag",
       "managerFilePatterns": ["config/vim/vimrc"],
       "matchStrings": [
         "Plug 'https://codeberg\\.org/(?<depName>[\\w.-]+/[\\w.-]+)', \\{'tag': '(?<currentValue>[^']+)'\\}"
       ],
-      "datasourceTemplate": "git-tags",
-      "packageNameTemplate": "https://codeberg.org/{{{depName}}}"
-    },
-    {
-      "customType": "regex",
-      "description": "Vim and Neovim plugins pinned to a commit",
-      "managerFilePatterns": ["config/vim/vimrc", "config/nvim/init.lua"],
-      "matchStrings": [
-        "Plug '(?<depName>[\\w.-]+/[\\w.-]+)', \\{(?:'branch': '(?<currentValue>[^']+)', )?'commit': '(?<currentDigest>[0-9a-f]{40})'\\}",
-        "src = \"https://github\\.com/(?<depName>[\\w.-]+/[\\w.-]+)\",\\s*version = \"(?<currentDigest>[0-9a-f]{40})\""
-      ],
-      "datasourceTemplate": "git-refs",
-      "packageNameTemplate": "https://github.com/{{{depName}}}"
-    },
-    {
-      "customType": "regex",
-      "description": "Neovim plugins pinned to a release",
-      "managerFilePatterns": ["config/nvim/init.lua"],
-      "matchStrings": [
-        "src = \"https://github\\.com/(?<depName>[\\w.-]+/[\\w.-]+)\",\\s*version = \"(?<currentValue>v[^\"]+)\""
-      ],
-      "datasourceTemplate": "github-tags"
-    },
-    {
-      "customType": "regex",
-      "description": "Sage skills pinned to a release",
-      "managerFilePatterns": ["config/agents/sage.yaml"],
-      "matchStrings": [
-        "repo: https://github\\.com/(?<depName>[\\w.-]+/[\\w.-]+)\\n\\s*path: \\S+\\n\\s*ref: (?<currentValue>v\\S+)"
-      ],
-      "datasourceTemplate": "github-tags"
-    },
-    {
-      "customType": "regex",
-      "description": "Sage skills without releases, pinned to a commit",
-      "managerFilePatterns": ["config/agents/sage.yaml"],
-      "matchStrings": [
-        "repo: https://github\\.com/(?<depName>[\\w.-]+/[\\w.-]+)\\n\\s*path: \\S+\\n\\s*ref: (?<currentDigest>(?:[0-9a-f]{40}|[0-9a-f]{64}))\\n"
-      ],
-      "datasourceTemplate": "git-refs",
-      "packageNameTemplate": "https://github.com/{{{depName}}}",
-      "currentValueTemplate": "main"
-    },
-    {
-      "customType": "regex",
-      "managerFilePatterns": ["config/agents/claude/settings.jsonc"],
-      "matchStrings": ["\"repo\": \"(?<depName>[^\"]+)\",\\s*\"ref\": \"(?<currentValue>[^\".]+\\.[^\"]+)\""],
-      "datasourceTemplate": "github-tags"
-    },
-    {
-      "customType": "regex",
-      "description": "Claude marketplaces without releases, pinned to a commit",
-      "managerFilePatterns": ["config/agents/claude/settings.jsonc"],
-      "matchStrings": ["\"repo\": \"(?<depName>[^\"]+)\",\\s*\"ref\": \"(?<currentDigest>(?:[0-9a-f]{40}|[0-9a-f]{64}))\""],
-      "packageNameTemplate": "https://github.com/{{{depName}}}",
-      "currentValueTemplate": "main",
-      "datasourceTemplate": "git-refs"
-    },
-    {
-      "customType": "regex",
-      "managerFilePatterns": ["config/agents/codex/config.toml"],
-      "matchStrings": ["source = \"https://github\\.com/(?<depName>[^\"]+)\\.git\"\\s*ref = \"(?<currentValue>[^\"]+)\""],
-      "datasourceTemplate": "github-tags"
+      "datasourceTemplate": "forgejo-tags",
+      "registryUrlTemplate": "https://codeberg.org"
     }
   ],
   "packageRules": [
     {
-      "matchFileNames": ["config/agents/claude/settings.jsonc", "config/agents/codex/config.toml"],
-      "description": "git-refs SHA pins have no release timestamp, so don't let the age gate block them",
-      "minimumReleaseAge": "7 days",
-      "minimumReleaseAgeBehaviour": "timestamp-optional",
-      "automerge": false,
-      "groupName": "agent plugins",
-      "commitMessagePrefix": "skills:"
+      "description": "Take updates from my own repositories immediately",
+      "matchDepNames": ["arbourd/**"],
+      "minimumReleaseAge": null
     },
     {
-      "matchManagers": ["github-actions"],
-      "matchUpdateTypes": ["minor", "patch"],
-      "minimumReleaseAge": "7 days"
-    },
-    {
-      "matchManagers": ["gomod"],
-      "minimumReleaseAge": "7 days",
-      "automerge": false,
-      "commitMessagePrefix": "go:"
-    },
-    {
-      "matchManagers": ["gomod"],
-      "matchDepNames": ["go"],
-      "matchDepTypes": ["golang"],
-      "rangeStrategy": "bump"
+      "description": "Renovate checks the commit date during lookup but drops it afterward, which leaves the PR check pending",
+      "matchDatasources": ["github-digest"],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
       "matchManagers": ["github-actions"],
@@ -146,26 +107,38 @@
       "automerge": true
     },
     {
-      "matchManagers": ["custom.regex"],
-      "matchFileNames": ["config/agents/sage.yaml"],
-      "groupName": "agent skills",
-      "automerge": false,
-      "commitMessagePrefix": "skills:"
+      "description": "Update the go directive, which Renovate skips by default",
+      "matchManagers": ["gomod"],
+      "matchDepTypes": ["golang"],
+      "rangeStrategy": "bump"
+    },
+    {
+      "matchManagers": ["gomod"],
+      "commitMessagePrefix": "go:"
     },
     {
       "matchFileNames": [".github/workflows/**"],
       "commitMessagePrefix": "ci:"
     },
     {
-      "matchFileNames": ["config/sh/fish_plugins"],
-      "matchDatasources": ["git-refs", "github-tags"],
+      "matchFileNames": ["config/sh/**"],
       "commitMessagePrefix": "sh:"
     },
     {
-      "matchFileNames": ["config/vim/vimrc", "config/nvim/init.lua"],
-      "matchDatasources": ["git-refs", "git-tags", "github-tags"],
+      "matchFileNames": ["config/vim/**", "config/nvim/**"],
       "commitMessagePrefix": "vim:"
+    },
+    {
+      "matchFileNames": ["config/agents/**"],
+      "commitMessagePrefix": "skills:"
+    },
+    {
+      "matchFileNames": ["config/agents/claude/**", "config/agents/codex/**"],
+      "groupName": "agent plugins"
+    },
+    {
+      "matchFileNames": ["config/agents/sage.yaml"],
+      "groupName": "agent skills"
     }
-  ],
-  "platformAutomerge": false
+  ]
 }
