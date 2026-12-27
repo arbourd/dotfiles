@@ -115,6 +115,7 @@ var fishFunctions = []string{
 	"kns.fish",
 	"lg.fish",
 	"tf.fish",
+	"wts.fish",
 }
 
 // sageSkills lists retired skills that Sage now installs into ~/.agents/skills.
