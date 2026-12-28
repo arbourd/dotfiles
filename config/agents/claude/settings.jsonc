@@ -52,7 +52,7 @@
       "source": {
         "source": "github",
         "repo": "AminBlg/SimpleEnglish",
-        "ref": "v3.0.1"
+        "ref": "v3.0.2"
       },
       "autoUpdate": false
     }
