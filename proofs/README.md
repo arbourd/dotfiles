@@ -1,6 +1,21 @@
-# Sage skill merge
+# Merge proofs
 
-Lean proves when the Sage model can merge two skill lists. Each list needs
+## Claude, Antigravity, and Codex
+
+[SettingsMerge.lean](SettingsMerge.lean) proves that a nested JSON or TOML
+update preserves every local key it omits. Replacing a whole table replaces
+its children too. In JSON, `null` deletes a key.
+
+Repeating the same update leaves the result unchanged. The proofs cover
+decoded values. Go tests check saving and reloading the files.
+
+## Sage YAML
+
+Sage replaces whole top-level fields except for `skills`. For example, setting
+`profiles: {work: {}}` removes a local `dev` profile. Go tests cover these
+replacements and the YAML round trip.
+
+[SageMergeProof.lean](SageMergeProof.lean) proves when two skill lists can merge. Each list needs
 nonempty names that are unique after lowercasing. Across lists, names with
 the same lowercase key must match exactly. For example, `go` updates `go`,
 but `Go` conflicts with `go`.
@@ -18,11 +33,13 @@ Run from the repository root with Elan and the Go version in `go.mod` installed.
 
 ## Compare Go with Lean
 
-Go supplies the lowercase keys. Set `SAGE_MODEL` to compare `PreviewSage`
-with Lean on hand-written and generated examples.
+The `proofs` CI job checks sample merges against Lean. Go supplies decoded
+JSON and TOML settings and the lowercase keys for Sage skills.
 
 ```sh
-SAGE_MODEL="$PWD/proofs/.lake/build/bin/sage-merge" go test -count=1 -run '^TestSageModel$' -skip '^$' ./internal/merge
+SAGE_MODEL="$PWD/proofs/.lake/build/bin/sage-merge" \
+SETTINGS_MODEL="$PWD/proofs/.lake/build/bin/settings-merge" \
+go test -count=1 -run '^Test(Sage|Settings)Model$' -skip '^$' ./internal/merge
 ```
 
 To replay a failure, replace the `-run` pattern with the failing subtest path,

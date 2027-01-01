@@ -313,6 +313,106 @@ func TestDiffMergedShowsReplacedValue(t *testing.T) {
 	}
 }
 
+func TestApplyMergedFilesIsStable(t *testing.T) {
+	// 9007199254740993 does not fit in a float64.
+	const (
+		liveJSON = `{"app":{"list":[1,2],"local":9007199254740993,"old":true},"local":true}`
+		repoJSON = `{"app":{"list":[3],"old":null}}`
+		wantJSON = `{
+  "app": {
+    "list": [
+      3
+    ],
+    "local": 9007199254740993
+  },
+  "local": true
+}
+`
+	)
+	tests := []struct {
+		name             string
+		live, repo, want string
+	}{
+		{name: "antigravity", live: liveJSON, repo: repoJSON, want: wantJSON},
+		{name: "claude", live: liveJSON, repo: repoJSON, want: wantJSON},
+		{
+			name: "codex",
+			live: `local = true
+[app]
+expand = 1
+local = 9007199254740993
+[app.collapse]
+value = 1
+`,
+			repo: `[app]
+collapse = 2
+[app.expand]
+value = 2
+`,
+			want: `local = true
+
+[app]
+collapse = 2
+local = 9007199254740993
+
+[app.expand]
+value = 2
+`,
+		},
+		{
+			name: "sage",
+			live: `schema_version: 1
+profiles: {dev: {}}
+agents: [{name: local}]
+`,
+			repo: `profiles: {work: {}}
+agents: [{name: review, ref: "00123"}]
+`,
+			want: `agents:
+    - name: review
+      ref: "00123"
+profiles:
+    work: {}
+schema_version: 1
+`,
+		},
+	}
+	if len(tests) != len(mergedFiles) {
+		t.Fatalf("got %d merge cases for %d groups", len(tests), len(mergedFiles))
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			i := slices.IndexFunc(mergedFiles, func(g mergeGroup) bool { return g.id == tt.name })
+			if i < 0 {
+				t.Fatalf("unknown merge group %q", tt.name)
+			}
+			files := mergedFiles[i].files
+			e, u := emptyHome(t)
+			for _, f := range files {
+				putTestFile(t, filepath.Join(u.Dir, f.src), tt.repo)
+				putTestFile(t, filepath.Join(e.Home, f.dst), tt.live)
+			}
+			if err := Apply(u, false); err != nil {
+				t.Fatal(err)
+			}
+			for _, f := range files {
+				if diff := cmp.Diff(tt.want, readTestFile(t, filepath.Join(e.Home, f.dst))); diff != "" {
+					t.Errorf("%s: merged file (-want +got):\n%s", f.dst, diff)
+				}
+			}
+			again, err := planMerged(u.Dir, e.Home)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, c := range again {
+				if c.action != keep || c.notice != "" {
+					t.Errorf("%s: second plan = %v, notice %q, want keep without a notice", c.dst, c.action, c.notice)
+				}
+			}
+		})
+	}
+}
+
 func TestMergeRealRepoIntoEmptyHome(t *testing.T) {
 	e, u := emptyHome(t)
 	for _, group := range mergedFiles {

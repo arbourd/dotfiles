@@ -1,12 +1,8 @@
 package merge
 
 import (
-	"bytes"
-	"encoding/json/v2"
 	"fmt"
 	"math/rand/v2"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -23,16 +19,17 @@ type sageCase struct {
 
 func TestSageModel(t *testing.T) {
 	t.Parallel()
-	model, enabled := os.LookupEnv("SAGE_MODEL")
-	if enabled && !filepath.IsAbs(model) {
-		t.Fatal("SAGE_MODEL must be an absolute executable path")
-	}
+	model, enabled := modelPath(t, "SAGE_MODEL")
 
 	tests := sageExamples(t)
 	var replies []any
 	if enabled {
 		tests = append(tests, generatedSageCases()...)
-		replies = runSageModel(t, model, tests)
+		inputs := make([]modelInput, len(tests))
+		for i, c := range tests {
+			inputs[i] = modelInput{Live: modelSkills(c.live), Repo: modelSkills(c.repo)}
+		}
+		replies = runModel(t, model, inputs)
 	}
 
 	for i, tt := range tests {
@@ -335,36 +332,4 @@ func sageYAML(t *testing.T, value any) string {
 		t.Fatal(err)
 	}
 	return string(data)
-}
-
-func runSageModel(t *testing.T, model string, cases []sageCase) []any {
-	t.Helper()
-	type input struct {
-		Live []any `json:"live"`
-		Repo []any `json:"repo"`
-	}
-	inputs := make([]input, len(cases))
-	for i, c := range cases {
-		inputs[i] = input{Live: modelSkills(c.live), Repo: modelSkills(c.repo)}
-	}
-	data, err := json.Marshal(inputs)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.CommandContext(t.Context(), model)
-	cmd.Stdin = bytes.NewReader(data)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	output, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("Sage model: %v\n%s", err, stderr.String())
-	}
-	var replies []any
-	if err := json.Unmarshal(output, &replies); err != nil {
-		t.Fatalf("invalid model output: %v", err)
-	}
-	if len(replies) != len(cases) {
-		t.Fatalf("model returned %d results for %d cases", len(replies), len(cases))
-	}
-	return replies
 }
