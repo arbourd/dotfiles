@@ -1,4 +1,4 @@
-/-! Claude and Antigravity JSON merge patches and Codex TOML table merges. -/
+/-! Recursive settings updates in JSON, TOML and Sage YAML. -/
 
 namespace SettingsMerge
 
@@ -22,22 +22,40 @@ def lookup (v : Value α) : List String → Value α
   | [] => v
   | k :: ks => (v.child k).lookup ks
 
-/-- JSON uses null to delete a field. TOML has no null values. -/
+/-- JSON and Sage use null to delete a field. TOML has no null values. -/
 def merge (live : Value α) : Value α → Value α
   | .missing => live
   | .null => .missing
   | .atom a => .atom a
   | .object fields => .object fun k => merge (live.child k) (fields k)
 
-/-- A repository can omit a whole subtree or omit a key inside a nested patch. -/
-inductive Omits : Value α → List String → Prop where
-  | missing (path) : Omits .missing path
-  | nested {fields k ks} : Omits (fields k) ks → Omits (.object fields) (k :: ks)
+/-- A path is visible unless a replacement or deletion hides it higher up. -/
+inductive Visible : Value α → List String → Prop where
+  | here (v) : Visible v []
+  | missing (path) : Visible .missing path
+  | nested {fields k ks} : Visible (fields k) ks → Visible (.object fields) (k :: ks)
 
-theorem lookup_omitted (live repo : Value α) (path : List String) (h : repo.Omits path) :
-    (merge live repo).lookup path = live.lookup path := by
+/-- State the result at each path independently of the merge implementation. -/
+def Applied (live repo result : Value α) : Prop :=
+  match repo with
+  | .missing => result = live
+  | .null => result = .missing
+  | .atom a => result = .atom a
+  | .object _ => ∃ fields, result = .object fields
+
+theorem lookup_missing (path : List String) : (missing : Value α).lookup path = missing := by
+  induction path with
+  | nil => rfl
+  | cons _ _ ih => exact ih
+
+theorem lookup_merge (live repo : Value α) (path : List String) (h : repo.Visible path) :
+    Applied (live.lookup path) (repo.lookup path) ((merge live repo).lookup path) := by
   induction h generalizing live with
-  | missing => rfl
+  | here v =>
+    cases v with
+    | object => exact ⟨_, rfl⟩
+    | _ => rfl
+  | missing path => rw [lookup_missing]; rfl
   | nested _ ih => exact ih _
 
 theorem merge_idempotent (live repo : Value α) :

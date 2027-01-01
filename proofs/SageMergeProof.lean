@@ -168,11 +168,49 @@ theorem merge_idempotent (h : merge key live repo = some merged) :
       exact replace_update hrepo (List.mem_filter.1 hr).1 none
   rw [combine, hadded, List.map_nil, List.append_nil, List.map_congr_left hreplace, List.map_id']
 
+namespace Manifest
+
+variable {α : Type} {a b result : Manifest α}
+
+/-- Missing skills preserve the live field. Null and explicit lists produce a list. -/
+theorem merge_eq_some : mergeManifest key a b = some result ↔
+    result.settings = SettingsMerge.Value.merge a.settings b.settings ∧
+    merge key a.skills.items b.skills.items = some result.skills.items ∧
+    (b.skills = .missing → result.skills = a.skills) ∧
+    (b.skills ≠ .missing → result.skills = .entries result.skills.items) := by
+  unfold mergeManifest
+  cases hm : merge key a.skills.items b.skills.items with
+  | none => simp
+  | some xs =>
+    cases hb : b.skills with
+    | missing =>
+      have empty : replace [] = id := by funext s; simp [replace]
+      have same : xs = a.skills.items := by
+        simpa [hb, Skills.items, combine, added, empty] using
+          (SageMerge.merge_eq_some.mp hm).2.2.2.symm
+      cases result
+      simp [same, eq_comm, and_comm]
+      intro _ h
+      rw [h]
+    | null | entries =>
+      cases result with
+      | mk fields skills =>
+        cases skills <;> simp [Skills.items, eq_comm, and_comm]
+
+theorem merge_idempotent (h : mergeManifest key a b = some result) :
+    mergeManifest key result b = some result := by
+  obtain ⟨settings, skills, _, present⟩ := merge_eq_some.mp h
+  refine merge_eq_some.mpr ⟨?_, SageMerge.merge_idempotent skills, fun _ => rfl, present⟩
+  rw [settings, SettingsMerge.Value.merge_idempotent]
+
+end Manifest
+
 /-! Fail the build if a theorem depends on `sorry` or any axiom outside Lean's standard three. -/
 run_cmd
-  for name in [``merge_succeeds_iff, ``merge_rejected_iff, ``merge_names, ``merge_live_only,
+  for name in [``SettingsMerge.Value.lookup_merge, ``SettingsMerge.Value.merge_idempotent,
+      ``merge_succeeds_iff, ``merge_rejected_iff, ``merge_names, ``merge_live_only,
       ``merge_matched, ``merge_added, ``mergeProfiles_omitted, ``mergeProfiles_empty,
-      ``mergeProfiles_set, ``merge_idempotent] do
+      ``mergeProfiles_set, ``merge_idempotent, ``Manifest.merge_eq_some, ``Manifest.merge_idempotent] do
     for ax in ← Lean.collectAxioms name do
       unless ax ∈ [``propext, ``Classical.choice, ``Quot.sound] do
         throwError "{name} depends on {ax}"

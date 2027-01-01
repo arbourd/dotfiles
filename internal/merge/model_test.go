@@ -9,85 +9,119 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/pelletier/go-toml/v2"
 )
 
-func TestSettingsModel(t *testing.T) {
+func TestMergeModel(t *testing.T) {
 	t.Parallel()
-	model, enabled := modelPath(t, "SETTINGS_MODEL")
+	model, enabled := modelPath(t)
 	if !enabled {
-		t.Skip("set SETTINGS_MODEL to compare JSON and TOML merges with Lean")
+		t.Skip("set MERGE_MODEL to compare Go merges with Lean")
 	}
 
 	tests := []struct {
 		name       string
-		preview    func(FilePreview) (FilePreview, error)
 		live, repo string
+		usesNull   bool
 	}{
 		{
-			name:    "json/nested deletions",
-			preview: PreviewJSON,
-			live:    `{"a":{"b":{"local":null,"old":1,"list":[1,2]}}}`,
-			repo:    `{"a":{"b":{"old":null,"missing":null,"list":[null]}}}`,
+			name: "nested mappings and lists",
+			live: `{"profiles":{"dev":{},"work":{"description":"old","includes":["dev"],"agents":["a","b"]}}}`,
+			repo: `{"profiles":{"work":{"description":"new","agents":["review"]}}}`,
 		},
 		{
-			name:    "json/change types",
-			preview: PreviewJSON,
-			live:    `{"a":1,"b":{"old":true},"c":null}`,
-			repo:    `{"a":{"remove":null},"b":false,"c":{"x":1},"d":{}}`,
+			name: "empty mapping",
+			live: `{"profiles":{"dev":{}}}`,
+			repo: `{"profiles":{}}`,
 		},
 		{
-			name:    "toml/nested tables",
-			preview: PreviewCodex,
-			live:    "[plugins.demo]\nlocal = true\nref = 'v1'\nlist = [1,2]",
-			repo:    "[plugins.demo]\nref = 'v2'\nlist = [3]",
-		},
-		{
-			name:    "toml/change types",
-			preview: PreviewCodex,
-			live:    "a = 1\nb.old = true\n[[agents]]\nname = 'local'",
-			repo:    "a.x = 2\nb = false\n[[agents]]\nname = 'new'",
+			name:     "nested deletions",
+			usesNull: true,
+			live:     `{"profiles":{"dev":{},"work":{"description":"old","includes":["dev"]}},"active_profiles":["dev"]}`,
+			repo:     `{"profiles":{"dev":null,"work":{"description":null}},"active_profiles":null}`,
 		},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			dir := t.TempDir()
-			files := FilePreview{
-				LivePath: filepath.Join(dir, "live"),
-				RepoPath: filepath.Join(dir, "repo"),
-			}
-			writeFile(t, files.LivePath, tt.live)
-			writeFile(t, files.RepoPath, tt.repo)
-			preview, err := tt.preview(files)
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			input := modelInput{Live: preview.Live, Repo: preview.Repo}
-			got := runModel(t, model, []modelInput{input})[0]
-			// Compare numbers in the same JSON representation used by the model.
-			data, err := json.Marshal(preview.Merged)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if diff := cmp.Diff(jsonOf(t, data), got); diff != "" {
-				t.Errorf("merge result (-Go +Lean):\n%s", diff)
-			}
+		t.Run("json/"+tt.name, func(t *testing.T) {
+			compareModel(t, model, "settings", PreviewJSON, tt.live, tt.repo)
 		})
+		t.Run("yaml/"+tt.name, func(t *testing.T) {
+			compareModel(t, model, "sage", PreviewSage, tt.live, tt.repo)
+		})
+		if tt.usesNull {
+			continue
+		}
+		t.Run("toml/"+tt.name, func(t *testing.T) {
+			compareModel(t, model, "settings", PreviewCodex, asTOML(t, tt.live), asTOML(t, tt.repo))
+		})
+	}
+
+	t.Run("json/change types", func(t *testing.T) {
+		compareModel(t, model, "settings", PreviewJSON,
+			`{"a":1,"b":{"old":true},"c":null}`,
+			`{"a":{"remove":null},"b":false,"c":{"x":1},"d":{}}`)
+	})
+	t.Run("toml/change types", func(t *testing.T) {
+		compareModel(t, model, "settings", PreviewCodex,
+			"a = 1\nb.old = true\n[[agents]]\nname = 'local'",
+			"a.x = 2\nb = false\n[[agents]]\nname = 'new'")
+	})
+}
+
+func asTOML(t *testing.T, data string) string {
+	t.Helper()
+	raw, err := toml.Marshal(jsonOf(t, []byte(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
+func compareModel(t *testing.T, model, kind string, preview func(FilePreview) (FilePreview, error), live, repo string) {
+	t.Helper()
+	dir := t.TempDir()
+	files := FilePreview{
+		LivePath: filepath.Join(dir, "live"),
+		RepoPath: filepath.Join(dir, "repo"),
+	}
+	writeFile(t, files.LivePath, live)
+	writeFile(t, files.RepoPath, repo)
+	got, err := preview(files)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	input := modelInput{Kind: kind, Live: got.Live, Repo: got.Repo}
+	reply := runModel(t, model, []modelInput{input})[0]
+	if diff := cmp.Diff(modelResult(t, got.Merged), reply); diff != "" {
+		t.Errorf("merge result (-Go +Lean):\n%s", diff)
 	}
 }
 
-func modelPath(t *testing.T, name string) (string, bool) {
+// Compare numbers and lists in the same JSON representation used by the model.
+func modelResult(t *testing.T, merged any) map[string]any {
 	t.Helper()
-	model, enabled := os.LookupEnv(name)
+	data, err := json.Marshal(merged)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return jsonOf(t, data)
+}
+
+func modelPath(t *testing.T) (string, bool) {
+	t.Helper()
+	model, enabled := os.LookupEnv("MERGE_MODEL")
 	if enabled && !filepath.IsAbs(model) {
-		t.Fatalf("%s must be an absolute executable path", name)
+		t.Fatalf("MERGE_MODEL must be an absolute executable path")
 	}
 	return model, enabled
 }
 
 type modelInput struct {
-	Live any `json:"live"`
-	Repo any `json:"repo"`
+	Kind string            `json:"kind"`
+	Keys map[string]string `json:"keys"`
+	Live any               `json:"live"`
+	Repo any               `json:"repo"`
 }
 
 func runModel(t *testing.T, model string, inputs []modelInput) []any {

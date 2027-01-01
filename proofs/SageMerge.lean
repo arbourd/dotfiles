@@ -1,4 +1,6 @@
-/-! Model of the Sage skill-list merge in `internal/merge/sage.go`. -/
+import SettingsMerge
+
+/-! Model of the Sage manifest merge in `internal/merge/sage.go`. -/
 
 namespace SageMerge
 
@@ -51,5 +53,26 @@ def merge (key : String → String) (live repo : List Skill) : Option (List Skil
     some (combine live repo)
   else
     none
+
+inductive Skills where
+  | missing
+  | null
+  | entries (items : List Skill)
+
+def Skills.items : Skills → List Skill
+  | .entries xs => xs
+  | _ => []
+
+/-- Settings exclude the top-level skills key. -/
+structure Manifest (α : Type) where
+  settings : SettingsMerge.Value α
+  skills : Skills
+
+def mergeManifest (key : String → String) (live repo : Manifest α) : Option (Manifest α) := do
+  let skills ← merge key live.skills.items repo.skills.items
+  let result := match repo.skills with
+    | .missing => live.skills
+    | _ => Skills.entries skills
+  return ⟨SettingsMerge.Value.merge live.settings repo.settings, result⟩
 
 end SageMerge

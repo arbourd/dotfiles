@@ -19,7 +19,7 @@ type sageCase struct {
 
 func TestSageModel(t *testing.T) {
 	t.Parallel()
-	model, enabled := modelPath(t, "SAGE_MODEL")
+	model, enabled := modelPath(t)
 
 	tests := sageExamples(t)
 	var replies []any
@@ -27,7 +27,7 @@ func TestSageModel(t *testing.T) {
 		tests = append(tests, generatedSageCases()...)
 		inputs := make([]modelInput, len(tests))
 		for i, c := range tests {
-			inputs[i] = modelInput{Live: modelSkills(c.live), Repo: modelSkills(c.repo)}
+			inputs[i] = sageInput(c.live, c.repo)
 		}
 		replies = runModel(t, model, inputs)
 	}
@@ -82,7 +82,7 @@ func previewSageCase(t *testing.T, files FilePreview, tt sageCase) any {
 	}
 
 	checkSageRoundTrip(t, files, first.Merged)
-	return modelSkills(first.Merged.(map[string]any))
+	return modelResult(t, first.Merged)
 }
 
 func FuzzPreviewSage(f *testing.F) {
@@ -120,13 +120,15 @@ func checkSageRoundTrip(t *testing.T, files FilePreview, merged any) {
 
 func sageExamples(t *testing.T) []sageCase {
 	t.Helper()
-	skills := func(list string) map[string]any {
+	manifest := func(data string) map[string]any {
+		t.Helper()
 		var m map[string]any
-		if err := yaml.Unmarshal([]byte("skills: "+list), &m); err != nil {
+		if err := yaml.Unmarshal([]byte(data), &m); err != nil {
 			t.Fatal(err)
 		}
 		return m
 	}
+	skills := func(list string) map[string]any { return manifest("skills: " + list) }
 	empty, null, omitted := skills("[]"), skills("null"), map[string]any{}
 	a, p := skills("[{name: a}]"), skills("[{name: p}]")
 	dev := skills("[{name: p, profiles: [dev]}]")
@@ -136,6 +138,12 @@ func sageExamples(t *testing.T) []sageCase {
 	repo := skills("[{name: new}, {name: pinned, ref: v2}]")
 	ordered := skills("[{name: local}, {name: pinned, ref: v2}, {name: new}]")
 	cases := []sageCase{
+		{
+			name: "patch settings and update a skill",
+			live: manifest("skills: [{name: p, profiles: [dev]}]\nprofiles: {dev: {}}\nlast_synced_at: old"),
+			repo: manifest("skills: [{name: p, ref: v2}]\nprofiles: {work: {}}\nlast_synced_at: null"),
+			want: manifest("skills: [{name: p, ref: v2, profiles: [dev]}]\nprofiles: {dev: {}, work: {}}"),
+		},
 		{
 			name: "append new skills after live skills",
 			live: skills("[{name: local}, {name: pinned, ref: v1}]"),
@@ -311,18 +319,20 @@ func generatedSageCases() []sageCase {
 	return cases
 }
 
-func modelSkills(manifest map[string]any) []any {
-	list, _ := manifest["skills"].([]any)
-	out := make([]any, 0, len(list))
-	for _, entry := range list {
-		s := entry.(map[string]any)
-		name := s["name"].(string)
-		out = append(out, map[string]any{
-			"name": name, "key": strings.ToLower(name), "repo": s["repo"],
-			"path": s["path"], "ref": s["ref"], "localPath": s["local_path"], "profiles": s["profiles"],
-		})
+// Go supplies Unicode lowercase keys for the skill names in both manifests.
+func sageInput(live, repo map[string]any) modelInput {
+	if live == nil {
+		live = map[string]any{}
 	}
-	return out
+	keys := make(map[string]string)
+	for _, manifest := range []map[string]any{live, repo} {
+		list, _ := manifest["skills"].([]any)
+		for _, entry := range list {
+			name := skillName(entry)
+			keys[name] = strings.ToLower(name)
+		}
+	}
+	return modelInput{Kind: "sage", Live: live, Repo: repo, Keys: keys}
 }
 
 func sageYAML(t *testing.T, value any) string {
