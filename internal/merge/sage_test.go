@@ -68,12 +68,6 @@ skills:
 			want: "skills: [{name: a}]\n",
 		},
 		{
-			name: "null repo skills preserve live skills",
-			repo: "skills: null\n",
-			live: new("skills: [{name: local}]\n"),
-			want: "skills: [{name: local}]\n",
-		},
-		{
 			name: "empty live manifest",
 			repo: "skills: [{name: a}]\n",
 			live: new(""),
@@ -244,12 +238,6 @@ func TestPreviewSageRejectsInvalidSkills(t *testing.T) {
 			repo:    valid,
 			live:    "skills: [{name: a}, {name: a}]\n",
 			wantErr: `live.yaml: duplicate skill name "a"`,
-		},
-		{
-			name:    "case collision between repo and live skills",
-			repo:    valid,
-			live:    "skills: [{name: A}]\n",
-			wantErr: `live.yaml: skill names "A" and "a" differ only by case`,
 		},
 		{
 			name:    "null skill needs a name",

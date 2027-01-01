@@ -1,0 +1,12 @@
+name = "sage-merge"
+defaultTargets = ["SageMerge", "sage-merge"]
+# Fail the build on `sorry`, which Lean reports only as a warning.
+leanOptions = { warningAsError = true }
+
+[[lean_lib]]
+name = "SageMerge"
+roots = ["SageMerge", "Proof"]
+
+[[lean_exe]]
+name = "sage-merge"
+root = "Main"
