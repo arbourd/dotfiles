@@ -92,3 +92,7 @@ skills:
       repo: https://github.com/arbourd/skills
       path: worktree
       ref: v0.1.0
+    - name: lean-proof
+      repo: https://github.com/leanprover/skills
+      path: skills/lean-proof
+      ref: 7d3da0282e7b724b07620e45cf212f2e05e19334
