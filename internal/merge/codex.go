@@ -28,24 +28,6 @@ func PreviewCodex(f FilePreview) (FilePreview, error) {
 	if err := toml.Unmarshal(repoData, &repoMap); err != nil {
 		return f, fmt.Errorf("decode %s: %w", repo, err)
 	}
-	merged := make(map[string]any)
-	deepMerge(merged, liveMap)
-	deepMerge(merged, repoMap)
-	f.Repo, f.Live, f.Merged = repoMap, liveMap, merged
+	f.Repo, f.Live, f.Merged = repoMap, liveMap, mergePatch(liveMap, repoMap)
 	return f, nil
-}
-
-func deepMerge(dst, src map[string]any) {
-	for key, value := range src {
-		if srcMap, ok := value.(map[string]any); ok {
-			dstMap, ok := dst[key].(map[string]any)
-			if !ok {
-				dstMap = make(map[string]any)
-				dst[key] = dstMap
-			}
-			deepMerge(dstMap, srcMap)
-			continue
-		}
-		dst[key] = value
-	}
 }
