@@ -1,12 +1,26 @@
-# Sage skill merge
+# Merge proofs
 
-Lean proves when the Sage model can merge two skill lists. Each list needs
+## Settings
+
+[SettingsMerge.lean](SettingsMerge.lean) proves what happens at each key in
+JSON, TOML and Sage YAML. Omitted keys keep their local values. Scalars and
+lists replace them. Objects merge recursively. JSON and YAML use `null` to
+delete a key. For example, `profiles: {work: {}}` keeps a local `dev` profile.
+
+## Sage skills
+
+[SageMerge.lean](SageMerge.lean) applies the settings rules to the rest of the
+manifest and merges `skills` by name. Omitting `skills` keeps the live field
+as is. Setting it to `null` or `[]` keeps live skills and creates an empty
+list if the field was absent.
+
+[SageMergeProof.lean](SageMergeProof.lean) proves when two skill lists can merge. Each list needs
 nonempty names that are unique after lowercasing. Across lists, names with
 the same lowercase key must match exactly. For example, `go` updates `go`,
 but `Go` conflicts with `go`.
 
-Lean also proves that repeating a successful merge with the same repository
-leaves the result unchanged.
+Lean proves that repeating a successful merge leaves the whole result unchanged
+for every format. Go tests cover parsing and saving files.
 
 ## Check the proofs
 
@@ -18,11 +32,12 @@ Run from the repository root with Elan and the Go version in `go.mod` installed.
 
 ## Compare Go with Lean
 
-Go supplies the lowercase keys. Set `SAGE_MODEL` to compare `PreviewSage`
-with Lean on hand-written and generated examples.
+The `proofs` CI job checks sample merges against Lean. Go supplies decoded
+settings and manifests, including the lowercase keys for Sage skills.
 
 ```sh
-SAGE_MODEL="$PWD/proofs/.lake/build/bin/sage-merge" go test -count=1 -run '^TestSageModel$' -skip '^$' ./internal/merge
+MERGE_MODEL="$PWD/proofs/.lake/build/bin/merge-model" \
+go test -count=1 -run '^Test(Sage|Merge)Model$' -skip '^$' ./internal/merge
 ```
 
 To replay a failure, replace the `-run` pattern with the failing subtest path,

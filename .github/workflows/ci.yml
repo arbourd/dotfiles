@@ -38,7 +38,7 @@ jobs:
       - run: test -z "$(gofmt -l cmd internal)"
       - run: go test -race ./...
 
-  sage-merge:
+  proofs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
@@ -53,11 +53,11 @@ jobs:
           auto-config: "false"
           build: "true"
 
-      - name: Compare the Go and Lean skill merges
+      - name: Compare Go and Lean merges
         env:
-          SAGE_MODEL: ${{ github.workspace }}/proofs/.lake/build/bin/sage-merge
+          MERGE_MODEL: ${{ github.workspace }}/proofs/.lake/build/bin/merge-model
         # Override any skip filter inherited from GOFLAGS.
-        run: go test -count=1 -run '^TestSageModel$' -skip '^$' ./internal/merge
+        run: go test -count=1 -run '^Test(Sage|Merge)Model$' -skip '^$' ./internal/merge
 
   integration-changes:
     # Tag commits were tested on main.

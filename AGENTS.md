@@ -74,7 +74,7 @@ Keep private environment variables in `~/.config/fish/private.fish` and private 
 | --- | --- |
 | Embedded files | `go generate ./...` |
 | Code | `go test ./...` and `tests/run` |
-| Sage skill merge logic, model tests, or Lean code | [Check the proofs](proofs/README.md#check-the-proofs) and [compare Go with Lean](proofs/README.md#compare-go-with-lean) |
+| Merge logic, model tests, or Lean code | [Check the proofs](proofs/README.md#check-the-proofs) and [compare Go with Lean](proofs/README.md#compare-go-with-lean) |
 | `.github/workflows` | `actionlint` |
 | `.github/renovate.json` | `bunx --package renovate renovate-config-validator --strict` |
 
