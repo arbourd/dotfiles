@@ -9,8 +9,7 @@ variable {key : String → String} {live repo merged : List Skill} {l r : Skill}
 
 theorem merge_eq_some : merge key live repo = some merged ↔
     Valid key live ∧ Valid key repo ∧ Valid key merged ∧ combine live repo = merged := by
-  unfold merge
-  split <;> grind
+  grind [merge]
 
 /-- Each comparison key identifies a single entry in a valid list. -/
 theorem Valid.eq_of_key (h : Valid key repo) (hl : l ∈ repo) (hr : r ∈ repo)
@@ -48,21 +47,36 @@ theorem merge_succeeds_iff (hl : Valid key live) (hr : Valid key repo) :
     exact ⟨hl.1, fun r h => hr.1 r (List.mem_filter.1 h).1⟩
   have unique : ((added live repo).map (key ·.name)).Nodup :=
     hr.2.sublist (List.filter_sublist.map _)
-  have success : (∃ result, merge key live repo = some result) ↔ Valid key (combine live repo) := by
-    unfold merge
-    split <;> grind
-  rw [success, Valid, and_iff_right nonempty]
+  simp [merge, hl, hr]
+  rw [Valid, and_iff_right nonempty]
   simp only [combine, List.map_append, List.map_map, Function.comp_def, replace_name,
     update, List.nodup_append, hl.2, unique, true_and]
-  simp [added, List.mem_map, List.mem_filter]
+  simp only [List.forall_mem_map, added, List.forall_mem_filter, decide_eq_true_eq]
   constructor
   · intro disjoint l hL r hR he
     by_cases present : r.name ∈ live.map (·.name)
     · obtain ⟨s, hs, hn⟩ := List.mem_map.1 present
       rw [hl.eq_of_key hL hs (by rw [hn, he]), hn]
-    · exact False.elim (disjoint l hL _ r hR (by simpa using present) rfl he)
-  · intro agree l hL _ r hR absent hkey he
-    exact absent l hL (agree l hL r hR (he.trans hkey.symm))
+    · exact (disjoint l hL r hR present he).elim
+  · exact fun agree l hL r hR absent he => absent (List.mem_map.2 ⟨l, hL, agree l hL r hR he⟩)
+
+/-- An invalid list has an empty name or a comparison key that occurs more than once. -/
+theorem invalid_iff {skills : List Skill} : ¬ Valid key skills ↔
+    (∃ s ∈ skills, s.name = "") ∨ (∃ k, 1 < (skills.map (key ·.name)).count k) := by
+  rw [Valid, Classical.not_and_iff_not_or_not, List.nodup_iff_count]
+  simp
+
+/-- Every rejection has a witness in one input or a conflicting pair across the inputs. -/
+theorem merge_rejected_iff : merge key live repo = none ↔
+    ((∃ s ∈ live, s.name = "") ∨ (∃ k, 1 < (live.map (key ·.name)).count k)) ∨
+    ((∃ s ∈ repo, s.name = "") ∨ (∃ k, 1 < (repo.map (key ·.name)).count k)) ∨
+    (∃ l ∈ live, ∃ r ∈ repo, key l.name = key r.name ∧ l.name ≠ r.name) := by
+  simp only [← invalid_iff]
+  by_cases hl : Valid key live
+  · by_cases hr : Valid key repo
+    · simpa [hl, hr, Option.eq_none_iff_forall_ne_some] using not_congr (merge_succeeds_iff hl hr)
+    · simp [merge, hr]
+  · simp [merge, hl]
 
 /-! ## Output -/
 
@@ -156,8 +170,9 @@ theorem merge_idempotent (h : merge key live repo = some merged) :
 
 /-! Fail the build if a theorem depends on `sorry` or any axiom outside Lean's standard three. -/
 run_cmd
-  for name in [``merge_succeeds_iff, ``merge_names, ``merge_live_only, ``merge_matched, ``merge_added,
-      ``mergeProfiles_omitted, ``mergeProfiles_empty, ``mergeProfiles_set, ``merge_idempotent] do
+  for name in [``merge_succeeds_iff, ``merge_rejected_iff, ``merge_names, ``merge_live_only,
+      ``merge_matched, ``merge_added, ``mergeProfiles_omitted, ``mergeProfiles_empty,
+      ``mergeProfiles_set, ``merge_idempotent] do
     for ax in ← Lean.collectAxioms name do
       unless ax ∈ [``propext, ``Classical.choice, ``Quot.sound] do
         throwError "{name} depends on {ax}"

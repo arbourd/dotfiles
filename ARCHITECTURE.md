@@ -30,7 +30,9 @@ Apply and the audit preview use the file list in `internal/apply/files.go`. A mi
 
 Antigravity and Claude use JSON Merge Patch (RFC 7396). The patch preserves omitted live keys and deletes keys set to `null`. Codex merges nested tables and keeps live keys that the repository omits.
 
-Sage replaces matching top-level keys and preserves omitted live keys. It merges the `skills` list by name and keeps live-only skills. A repository skill replaces the live skill with the same name. It keeps the live skill's profile list if the repository omits that list. An empty profile list clears it.
+Sage replaces matching top-level keys and preserves omitted live keys. It merges `skills` by exact name, keeps live skills in order, and appends new skills in repository order. A matching repository skill replaces the live entry. An omitted profile list keeps the live profiles. An empty list clears them.
+
+Lean proves when the [skill merge model](proofs/README.md) succeeds and that repeating a successful merge with the same repository leaves the result unchanged. The `sage-merge` CI job compares Go’s `PreviewSage` with the model on sample inputs.
 
 Apply compares encoded values, so key order alone does not cause a write. The plan updates a regular file if its permissions differ from the mode in the file list. Apply must be able to read the live configuration before it can update the file.
 
