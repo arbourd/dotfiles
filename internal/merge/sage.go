@@ -13,15 +13,15 @@ import (
 
 // Match Sage's manifest schema. Pointers distinguish omitted and empty values.
 type sageManifest struct {
-	SchemaVersion  *int                    `yaml:"schema_version,omitempty"`
-	LastSyncedAt   *string                 `yaml:"last_synced_at,omitempty"`
-	ActiveProfiles *[]string               `yaml:"active_profiles,omitempty"`
-	Profiles       *map[string]sageProfile `yaml:"profiles,omitempty"`
-	Skills         *[]*sageResource        `yaml:"skills,omitempty"`
-	Agents         *[]*sageResource        `yaml:"agents,omitempty"`
-	Tasks          *[]*sageResource        `yaml:"tasks,omitempty"`
-	Memories       *[]*sageResource        `yaml:"memories,omitempty"`
-	Commands       *[]*sageResource        `yaml:"commands,omitempty"`
+	SchemaVersion  *int                     `yaml:"schema_version,omitempty"`
+	LastSyncedAt   *string                  `yaml:"last_synced_at,omitempty"`
+	ActiveProfiles *[]string                `yaml:"active_profiles,omitempty"`
+	Profiles       *map[string]*sageProfile `yaml:"profiles,omitempty"`
+	Skills         *[]*sageResource         `yaml:"skills,omitempty"`
+	Agents         *[]*sageResource         `yaml:"agents,omitempty"`
+	Tasks          *[]*sageResource         `yaml:"tasks,omitempty"`
+	Memories       *[]*sageResource         `yaml:"memories,omitempty"`
+	Commands       *[]*sageResource         `yaml:"commands,omitempty"`
 }
 
 type sageResource struct {
@@ -42,7 +42,7 @@ type sageProfile struct {
 }
 
 // PreviewSage computes the Sage manifest merge. A missing live file is empty.
-// Repository keys replace live keys, except skills, which merge by name.
+// Repository mappings merge recursively, except skills, which merge by name.
 func PreviewSage(f FilePreview) (FilePreview, error) {
 	liveMap, err := readSageManifest(f.LivePath)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -55,8 +55,7 @@ func PreviewSage(f FilePreview) (FilePreview, error) {
 	if err != nil {
 		return f, err
 	}
-	merged := maps.Clone(liveMap)
-	maps.Copy(merged, repoMap)
+	merged := mergePatch(liveMap, repoMap).(map[string]any)
 	if _, ok := repoMap["skills"]; ok {
 		liveSkills, _ := liveMap["skills"].([]any)
 		repoSkills, _ := repoMap["skills"].([]any)
@@ -118,9 +117,18 @@ func decodeSageManifest(data []byte) (map[string]any, error) {
 	if err := docs[0].Load(&keys); err != nil {
 		return nil, err
 	}
-	for key := range keys {
-		if _, ok := m[key]; !ok {
-			m[key] = nil
+	restoreNulls(m, keys)
+	// Only profiles contain nested mappings. Lists are replaced as a whole.
+	if profiles, ok := m["profiles"].(map[string]any); ok {
+		var raw map[string]map[string]yaml.Node
+		node := keys["profiles"]
+		if err := node.Decode(&raw); err != nil {
+			return nil, err
+		}
+		for name, fields := range raw {
+			if profile, ok := profiles[name].(map[string]any); ok {
+				restoreNulls(profile, fields)
+			}
 		}
 	}
 	skills, _ := m["skills"].([]any)
@@ -128,6 +136,14 @@ func decodeSageManifest(data []byte) (map[string]any, error) {
 		return nil, err
 	}
 	return m, nil
+}
+
+func restoreNulls(fields map[string]any, keys map[string]yaml.Node) {
+	for key := range keys {
+		if _, ok := fields[key]; !ok {
+			fields[key] = nil
+		}
+	}
 }
 
 func validateSkillNames(skills []any) error {

@@ -79,16 +79,28 @@ skills:
 			want: "skills: [{name: a}]\n",
 		},
 		{
-			name: "merged YAML keys replace live keys",
+			name: "inherited null deletes a key",
 			repo: "<<: {profiles: null, active_profiles: []}\n",
 			live: new("active_profiles: [dev]\nprofiles: {dev: {}}\n"),
-			want: "active_profiles: []\nprofiles: null\n",
+			want: "active_profiles: []\n",
 		},
 		{
-			name: "empty repo keys replace live keys",
+			name: "empty list replaces live list and null deletes a key",
 			repo: "active_profiles: []\nprofiles: null\n",
 			live: new("active_profiles: [dev]\nprofiles: {dev: {}}\n"),
-			want: "active_profiles: []\nprofiles: null\n",
+			want: "active_profiles: []\n",
+		},
+		{
+			name: "empty mapping preserves local profiles",
+			live: new("profiles: {dev: {}}"),
+			repo: "profiles: {}",
+			want: "profiles: {dev: {}}",
+		},
+		{
+			name: "delete one profile and patch another",
+			live: new("profiles: {dev: {}, work: {description: old, includes: [dev]}}"),
+			repo: "profiles: {dev: null, work: {description: null, agents: [review]}}",
+			want: "profiles: {work: {includes: [dev], agents: [review]}}",
 		},
 		{
 			name: "preserve live profiles when repo omits them",

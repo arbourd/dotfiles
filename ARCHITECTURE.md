@@ -30,7 +30,7 @@ Apply and the audit preview use the file list in `internal/apply/files.go`. A mi
 
 Antigravity and Claude use JSON Merge Patch (RFC 7396). The patch preserves omitted live keys and deletes keys set to `null`. Codex merges nested tables and keeps live keys that the repository omits.
 
-Sage replaces top-level YAML fields present in the repository and keeps omitted fields. The exception is `skills`. Sage merges skills by exact name, keeps live skills in order, and appends new skills in repository order. A matching repository skill replaces the live entry. An omitted profile list keeps the live profiles. An empty list clears them.
+Sage merges YAML mappings recursively. Setting `profiles: {}` keeps local profiles. Setting `profiles: null` deletes the field. Lists replace the live list except for `skills`. Sage merges skills by exact name, keeps live skills in order, and appends new skills in repository order. A matching repository skill replaces the live entry. An omitted profile list keeps the live profiles. An empty list clears them.
 
 [Lean](proofs/README.md) proves that nested JSON and TOML updates preserve omitted keys. It also proves exactly when Sage skill lists can merge. In both models, repeating a successful merge leaves the result unchanged. The `proofs` CI job compares Go with both models on sample inputs. Go tests cover the other YAML fields and file round trips.
 

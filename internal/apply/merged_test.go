@@ -362,17 +362,20 @@ value = 2
 		{
 			name: "sage",
 			live: `schema_version: 1
-profiles: {dev: {}}
+profiles: {dev: {}, old: {}, work: {description: old, includes: [dev]}}
 agents: [{name: local}]
 `,
-			repo: `profiles: {work: {}}
+			repo: `profiles: {old: null, work: {description: null}}
 agents: [{name: review, ref: "00123"}]
 `,
 			want: `agents:
     - name: review
       ref: "00123"
 profiles:
-    work: {}
+    dev: {}
+    work:
+        includes:
+            - dev
 schema_version: 1
 `,
 		},
