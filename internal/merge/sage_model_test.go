@@ -84,14 +84,41 @@ func previewSageCase(t *testing.T, files FilePreview, tt sageCase) any {
 		}
 	}
 
-	writeFile(t, files.LivePath, sageYAML(t, first.Merged))
+	checkSageRoundTrip(t, files, first.Merged)
+	return modelSkills(first.Merged.(map[string]any))
+}
+
+func FuzzPreviewSage(f *testing.F) {
+	f.Add("", "skills: [{name: go, ref: 00123}]")
+	f.Add("skills: [{name: local}, {name: go, ref: v1}]", "skills: [{name: go, ref: v2}]")
+	f.Add("skills: [{name: go, profiles: [dev]}]", "skills: [{name: go, profiles: []}]")
+	f.Add("skills: null", "skills: []")
+
+	f.Fuzz(func(t *testing.T, live, repo string) {
+		dir := t.TempDir()
+		files := FilePreview{
+			LivePath: filepath.Join(dir, "live.yaml"),
+			RepoPath: filepath.Join(dir, "repo.yaml"),
+		}
+		writeFile(t, files.LivePath, live)
+		writeFile(t, files.RepoPath, repo)
+		first, err := PreviewSage(files)
+		if err != nil {
+			t.Skip()
+		}
+		checkSageRoundTrip(t, files, first.Merged)
+	})
+}
+
+func checkSageRoundTrip(t *testing.T, files FilePreview, merged any) {
+	t.Helper()
+	writeFile(t, files.LivePath, sageYAML(t, merged))
 	second, err := PreviewSage(files)
 	if err != nil {
-		t.Errorf("second preview after %v: %v", first.Merged, err)
-	} else if diff := cmp.Diff(first.Merged, second.Merged); diff != "" {
+		t.Errorf("second preview after %v: %v", merged, err)
+	} else if diff := cmp.Diff(merged, second.Merged); diff != "" {
 		t.Errorf("repeat preview (-first +second):\n%s", diff)
 	}
-	return modelSkills(first.Merged.(map[string]any))
 }
 
 func sageExamples(t *testing.T) []sageCase {

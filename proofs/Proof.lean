@@ -12,24 +12,57 @@ theorem merge_eq_some : merge key live repo = some merged ↔
   unfold merge
   split <;> grind
 
+/-- Each comparison key identifies a single entry in a valid list. -/
+theorem Valid.eq_of_key (h : Valid key repo) (hl : l ∈ repo) (hr : r ∈ repo)
+    (he : key l.name = key r.name) : l = r := by
+  have distinct : repo.Pairwise (fun a b => key a.name ≠ key b.name) :=
+    List.pairwise_map.1 h.2
+  have same : repo.Pairwise (fun a b => key a.name = key b.name → a = b) :=
+    distinct.imp fun ne e => False.elim (ne e)
+  exact List.Pairwise.forall_of_forall_of_flip (fun _ _ _ => rfl) same
+    (distinct.imp fun ne e => False.elim (ne e.symm)) hl hr he
+
 /-- Names in a valid list are unique, so a name finds its own entry. -/
 theorem Valid.find?_eq (h : Valid key repo) (hr : r ∈ repo) :
     repo.find? (·.name = r.name) = some r := by
-  replace h := h.2
-  induction repo with
-  | nil => simp at hr
-  | cons a rest ih =>
-    simp only [List.map_cons, List.nodup_cons, List.mem_map, not_exists, not_and] at h
-    rcases List.mem_cons.1 hr with rfl | hr
-    · simp
-    · have : a.name ≠ r.name := fun e => h.1 r hr (by rw [e])
-      simp [this, ih hr h.2]
+  cases hf : repo.find? (·.name = r.name) with
+  | none => exact False.elim (by simpa using List.find?_eq_none.1 hf r hr)
+  | some s =>
+    have hn : s.name = r.name := by simpa using List.find?_some hf
+    rw [h.eq_of_key (List.mem_of_find?_eq_some hf) hr (congrArg key hn)]
 
 theorem replace_name : (replace repo l).name = l.name := by
   unfold replace
   split
   · next h => simpa [update] using List.find?_some h
   · rfl
+
+/-! ## Success -/
+
+/-- Exact matches are updates. Different spellings with the same key prevent a merge. -/
+theorem merge_succeeds_iff (hl : Valid key live) (hr : Valid key repo) :
+    (∃ result, merge key live repo = some result) ↔
+      ∀ l ∈ live, ∀ r ∈ repo, key l.name = key r.name → l.name = r.name := by
+  have nonempty : ∀ s ∈ combine live repo, s.name ≠ "" := by
+    simp only [combine, List.forall_mem_append, List.forall_mem_map, replace_name, update]
+    exact ⟨hl.1, fun r h => hr.1 r (List.mem_filter.1 h).1⟩
+  have unique : ((added live repo).map (key ·.name)).Nodup :=
+    hr.2.sublist (List.filter_sublist.map _)
+  have success : (∃ result, merge key live repo = some result) ↔ Valid key (combine live repo) := by
+    unfold merge
+    split <;> grind
+  rw [success, Valid, and_iff_right nonempty]
+  simp only [combine, List.map_append, List.map_map, Function.comp_def, replace_name,
+    update, List.nodup_append, hl.2, unique, true_and]
+  simp [added, List.mem_map, List.mem_filter]
+  constructor
+  · intro disjoint l hL r hR he
+    by_cases present : r.name ∈ live.map (·.name)
+    · obtain ⟨s, hs, hn⟩ := List.mem_map.1 present
+      rw [hl.eq_of_key hL hs (by rw [hn, he]), hn]
+    · exact False.elim (disjoint l hL _ r hR (by simpa using present) rfl he)
+  · intro agree l hL _ r hR absent hkey he
+    exact absent l hL (agree l hL r hR (he.trans hkey.symm))
 
 /-! ## Output -/
 
@@ -123,7 +156,7 @@ theorem merge_idempotent (h : merge key live repo = some merged) :
 
 /-! Fail the build if a theorem depends on `sorry` or any axiom outside Lean's standard three. -/
 run_cmd
-  for name in [``merge_names, ``merge_live_only, ``merge_matched, ``merge_added,
+  for name in [``merge_succeeds_iff, ``merge_names, ``merge_live_only, ``merge_matched, ``merge_added,
       ``mergeProfiles_omitted, ``mergeProfiles_empty, ``mergeProfiles_set, ``merge_idempotent] do
     for ax in ← Lean.collectAxioms name do
       unless ax ∈ [``propext, ``Classical.choice, ``Quot.sound] do
