@@ -103,6 +103,24 @@ skills:
 			want: "profiles: {work: {includes: [dev], agents: [review]}}",
 		},
 		{
+			name: "delete a field in a profile with a numeric name",
+			live: new("profiles: {1: {description: old}}"),
+			repo: "profiles: {1: {description: null}}",
+			want: `profiles: {"1": {}}`,
+		},
+		{
+			name: "inherited null deletes a nested description",
+			live: new("profiles: {work: {description: old, agents: [review]}}"),
+			repo: "profiles: {dev: &defaults {description: null}, work: {<<: *defaults}}",
+			want: "profiles: {dev: {}, work: {agents: [review]}}",
+		},
+		{
+			name: "null skill profiles inherit live profiles",
+			live: new("skills: [{name: go, profiles: [dev]}]"),
+			repo: "skills: [{name: go, ref: v2, profiles: null}]",
+			want: "skills: [{name: go, ref: v2, profiles: [dev]}]",
+		},
+		{
 			name: "preserve live profiles when repo omits them",
 			repo: `skills:
     - name: pinned

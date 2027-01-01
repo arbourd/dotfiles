@@ -90,6 +90,7 @@ func FuzzPreviewSage(f *testing.F) {
 	f.Add("skills: [{name: local}, {name: go, ref: v1}]", "skills: [{name: go, ref: v2}]")
 	f.Add("skills: [{name: go, profiles: [dev]}]", "skills: [{name: go, profiles: []}]")
 	f.Add("skills: null", "skills: []")
+	f.Add("profiles: {work: {description: old}}", "profiles: {dev: &base {description: null}, work: {<<: *base}}")
 
 	f.Fuzz(func(t *testing.T, live, repo string) {
 		dir := t.TempDir()

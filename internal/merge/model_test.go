@@ -112,7 +112,7 @@ func modelPath(t *testing.T) (string, bool) {
 	t.Helper()
 	model, enabled := os.LookupEnv("MERGE_MODEL")
 	if enabled && !filepath.IsAbs(model) {
-		t.Fatalf("MERGE_MODEL must be an absolute executable path")
+		t.Fatal("MERGE_MODEL must be an absolute executable path")
 	}
 	return model, enabled
 }
